@@ -1,16 +1,17 @@
-import {createState,tick,restart,STEP} from './core.js?v=nightfall';
-import {checkpoints,JONATHAN,VERSION,awardPsalm,nearbyPsalm,street} from './world.js?v=nightfall';
-import {createScene} from './scene.js?v=nightfall';
+import {createState,tick,restart,STEP} from './core.js?v=hound-light';
+import {checkpoints,JONATHAN,VERSION,awardPsalm,canSend,nearbyPsalm,street} from './world.js?v=hound-light';
+import {createScene} from './scene.js?v=hound-light';
 const $=s=>document.querySelector(s),canvas=$('#world'),menu=$('#menu'),primary=$('#menu-primary'),secondary=$('#menu-secondary');
-let saved=0,read=[];try{const v=JSON.parse(localStorage.getItem('david-escape-checkpoint')||'null');if(v?.version===VERSION&&Number.isInteger(v.checkpoint)){saved=Math.max(0,Math.min(2,v.checkpoint));read=Array.isArray(v.read)?v.read:[];}}catch{}
+let saved=0,read=[],friends=[];try{const v=JSON.parse(localStorage.getItem('david-escape-checkpoint')||'null');if(v?.version===VERSION&&Number.isInteger(v.checkpoint)){saved=Math.max(0,Math.min(2,v.checkpoint));read=Array.isArray(v.read)?v.read:[];friends=Array.isArray(v.friends)?v.friends:[];}}catch{}
 let s=createState(saved),scene,mode='intro',last=0,accumulator=0,pendingTalk=false,crouch=false,rewindBurst=0,primaryAction,secondaryAction;
+for(const d of s.dogs)d.friend=friends.includes(d.id);
 for(const ref of read)awardPsalm(s,ref);
 let pace=1;const paceInput=document.querySelector('#pace');paceInput.onchange=()=>{pace=Math.max(1,Math.min(10,Number(paceInput.value)||1));};
 const keys=new Set(),touch={x:0,y:0,jump:false,rewind:false},tracker=window.LittleLightTracking;
 let trackedChapter=null,storyRead=false,gamepadPrevious=[],gamepadPresent=false,lastAnnounced='';
 function announce(text){if(lastAnnounced!==text){$('#context').textContent=text;lastAnnounced=text;}}
 function clearInput(){keys.clear();touch.x=touch.y=0;touch.jump=touch.rewind=false;pendingTalk=false;$('#thumb').style.transform='';}
-function save(){try{localStorage.setItem('david-escape-checkpoint',JSON.stringify({version:VERSION,checkpoint:s.checkpoint,read:s.read}));}catch{}}
+function save(){try{localStorage.setItem('david-escape-checkpoint',JSON.stringify({version:VERSION,checkpoint:s.checkpoint,read:s.read,friends:s.dogs.filter(d=>d.friend).map(d=>d.id)}));}catch{}}
 function report(status,dt=0,active=false,forceFinish=false){
  const starts=[3,-34,-78],ends=[-34,-78,-109];
  const chapter=trackedChapter??s.checkpoint;
@@ -19,15 +20,21 @@ function report(status,dt=0,active=false,forceFinish=false){
 }
 function startTracking(){if(trackedChapter===null){trackedChapter=s.checkpoint;tracker?.begin(s.checkpoint+1);}}
 function endTracking(complete=false){if(trackedChapter!==null){report(complete?'complete':'left',0,false,complete);tracker?.end();trackedChapter=null;}}
-function play(){if(mode==='intro'&&s.checkpoint===0)s.windowIntro=0;menu.close();mode='playing';clearInput();startTracking();canvas.focus({preventScroll:true});scene?.recenter();}
+const hear=$('#hear-verse'),hearStatus=$('#hear-status'),voice=new Audio();
+const tracks={'Psalm 23:1':'psalm23','Psalm 56:3':'psalm56','Psalm 4:8':'psalm4'};
+function stopVoice(){voice.pause();hear.hidden=true;hearStatus.textContent='';}
+function showVoice(ref){voice.src='/kids-assets/david-escape/'+tracks[ref]+'.mp3';hear.hidden=false;hear.textContent='🔊 Hear it';hear.focus();}
+hear.onclick=()=>{voice.currentTime=0;hear.textContent='↻ Hear it again';hearStatus.textContent='';voice.play().catch(()=>{if(!hear.hidden)hearStatus.textContent='Could not play the verse. Tap to try again.';});};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)voice.pause();});
+function play(){stopVoice();if(mode==='intro'&&s.checkpoint===0)s.windowIntro=0;menu.close();mode='playing';clearInput();startTracking();canvas.focus({preventScroll:true});scene?.recenter();}
 function dialog(title,copy,button,action,{eyebrow='DAVID · A WAY THROUGH',second=null,note='Your checkpoint saves on this device.',controls=false}={}){
- clearInput();mode='menu';$('#menu-title').textContent=title;$('#menu-copy').textContent=copy;$('#menu-eyebrow').textContent=eyebrow;$('#menu-note').textContent=note;$('#quick-controls').hidden=!controls;primary.textContent=button;primary.disabled=false;primaryAction=action;secondary.hidden=!second;if(second){secondary.textContent=second.label;secondaryAction=second.action;}
+ stopVoice();clearInput();mode='menu';$('#menu-title').textContent=title;$('#menu-copy').textContent=copy;$('#menu-eyebrow').textContent=eyebrow;$('#menu-note').textContent=note;$('#quick-controls').hidden=!controls;primary.textContent=button;primary.disabled=false;primaryAction=action;secondary.hidden=!second;if(second){secondary.textContent=second.label;secondaryAction=second.action;}
  if(!menu.open)menu.showModal();primary.focus();
 }
 function resetAll(){crouch=false;$('#crouch-touch').setAttribute('aria-pressed','false');endTracking();s=createState();s.windowIntro=0;storyRead=false;save();scene.recenter();play();updateHUD();}
 function pause(){if(mode!=='playing')return;report('paused');dialog('Take a breath.', 'David is safe while the adventure is paused.', 'Keep going',play,{controls:true,second:{label:'Restart at this checkpoint',action:()=>{endTracking();restart(s);play();}}});}
 function story(){if(mode==='playing')report('reading');const c=checkpoints[s.checkpoint];storyRead=true;dialog(c.title,c.story,'Back to adventure',play,{eyebrow:c.ref,note:'The story spans separate events in 1 Samuel 19–20. The rooftop route, guards’ patrols and rewind are imagined gameplay.'});}
-function failure(){report('retry');const canRewind=s.history.length>20;dialog(s.failure==='caught'?'They spotted David.':'A second chance.',s.failure==='caught'?'Break their line of sight. Walls and crates can hide you.':'Hold jump a little longer. David will catch a ledge if he can reach it.',canRewind?'Rewind and try again':'Return to checkpoint',()=>{if(canRewind){menu.close();mode='playing';rewindBurst=Math.min(2.4,s.history.length*STEP-.02);clearInput();}else{endTracking();restart(s);play();}},{second:canRewind?{label:'Return to checkpoint',action:()=>{endTracking();restart(s);play();}}:null,note:'Rewind is a retry tool, not a power in the Bible story.'});}
+function failure(){report('retry');const canRewind=s.history.length>20;dialog(s.failure==='dog'?'The dog caught up!':s.failure==='caught'?'They spotted David.':'A second chance.',s.failure==='dog'?'Keep moving when a dog is close. Read a psalm to earn its trust.':s.failure==='caught'?'Break their line of sight. Walls and crates can hide you.':'Hold jump a little longer. David will catch a ledge if he can reach it.',canRewind?'Rewind and try again':'Return to checkpoint',()=>{if(canRewind){menu.close();mode='playing';rewindBurst=Math.min(2.4,s.history.length*STEP-.02);clearInput();}else{endTracking();restart(s);play();}},{second:canRewind?{label:'Return to checkpoint',action:()=>{endTracking();restart(s);play();}}:null,note:'Rewind is a retry tool, not a power in the Bible story.'});}
 function updateHUD(){const labels=['01 · THE ROOFTOPS','02 · THE COURTYARD','03 · THE PROMISE'];$('#section-label').textContent=labels[s.checkpoint]+' · Agility +'+s.read.length*10+'%';$('#objective').textContent=checkpoints[s.checkpoint].goal;$('#mission-detail').textContent=s.checkpoint===0?'Hold jump across gaps. Catch a ledge, then jump to climb.':s.checkpoint===1?'Crouch behind low cover. Watch the gold sight cones.':'An arrow was the warning. A friend kept his promise.';}
 function finish(){endTracking(true);report('complete');try{localStorage.setItem('david-escape-finished','1');}catch{};GameAudio.play('win');dialog('“Go in peace.”','Jonathan and David kept their promise of friendship, even when Saul’s anger made it dangerous. David left; Jonathan returned to the city.','Play the escape again',resetAll,{eyebrow:'JONATHAN · 1 SAMUEL 20:42',note:'Think about it: what does a faithful friend do when helping is difficult?',second:{label:'Choose another adventure',action:()=>location.assign('/kids')}});}
 $('#pause').onclick=pause;$('#story').onclick=story;$('#soundToggle').onclick=()=>GameAudio.toggle();primary.onclick=()=>primaryAction?.();secondary.onclick=()=>secondaryAction?.();
@@ -58,20 +65,20 @@ function controls(){
 }
 function step(){const input=controls();if(mode!=='playing')return;
  if(s.windowIntro!=null&&s.windowIntro<1){s.windowIntro=input.jump?1:Math.min(1,s.windowIntro+STEP/3.1);pendingTalk=false;return;}
- const page=nearbyPsalm(s.p);if(input.interact&&page&&!input.rewind){pendingTalk=false;storyRead=true;const first=awardPsalm(s,page.ref);if(first){save();updateHUD();}dialog(page.ref,page.verse,'Back to the rooftops',play,{eyebrow:'ROOFTOP PSALM · KJV',note:(first?'New discovery! ':'Already in your collection. ')+s.read.length+'/3 psalms · Agility +'+s.read.length*10+'%.'});return;}
+ const page=nearbyPsalm(s.p);if(input.interact&&page&&!input.rewind){pendingTalk=false;storyRead=true;s.glow=7;const first=awardPsalm(s,page.ref);if(first){save();updateHUD();}dialog(page.ref,page.verse,'Back to the rooftops',play,{eyebrow:'ROOFTOP PSALM · KJV',note:(first?'New discovery! ':'Already in your collection. ')+s.read.length+'/3 psalms · Seven seconds of light. A nearby dog will join you! Agility +'+s.read.length*10+'%.'});showVoice(page.ref);return;}
  const before=s.checkpoint;tick(s,input);pendingTalk=false;if(rewindBurst>0)rewindBurst=Math.max(0,rewindBurst-STEP);
  document.body.classList.toggle('rewinding',s.rewinding);
  if(s.events.includes('jump')||s.events.includes('climb'))GameAudio.play('tap');
- if(s.events.includes('fall')||s.events.includes('caught')){tracker?.stumble();failure();return;}
+ if(s.events.includes('dog-friend')){save();GameAudio.play('tap');}if(s.events.includes('fall')||s.events.includes('caught')||s.events.includes('dog-caught')){tracker?.stumble();failure();return;}
  if(s.checkpoint!==before){endTracking(true);save();storyRead=true;updateHUD();const c=checkpoints[s.checkpoint];dialog(c.title,c.story,'Keep going',play,{eyebrow:c.ref,note:'Checkpoint saved. Your route continues beyond the lantern.'});return;}
  if(s.completed){finish();return;}
  report('playing',STEP,Math.hypot(input.x,input.z)>.1||input.jump||input.interact);
 }
 function drawHUD(){
  $('#rewind-time').value=s.history.length*STEP;$('#alert').value=s.alarm;$('#sight').hidden=s.alarm<.03;
- const near=s.checkpoint===2&&Math.hypot(s.p.x-JONATHAN.x,s.p.z-JONATHAN.z)<2.6;const page=nearbyPsalm(s.p),btn=$('#talk-touch');btn.hidden=!near&&!page;if(btn.dataset.kind!==(page?'read':'talk')){btn.dataset.kind=page?'read':'talk';btn.innerHTML=page?'Read<small>PSALM</small>':'Talk<small>JONATHAN</small>'; }
+ const near=s.checkpoint===2&&Math.hypot(s.p.x-JONATHAN.x,s.p.z-JONATHAN.z)<2.6;const page=nearbyPsalm(s.p),btn=$('#talk-touch');const send=canSend(s);btn.hidden=!near&&!page&&!send;if(btn.dataset.kind!==(page?'read':send?'send':'talk')){btn.dataset.kind=page?'read':send?'send':'talk';btn.innerHTML=page?'Read<small>PSALM</small>':send?'Send<small>DOG</small>':'Talk<small>JONATHAN</small>'; }
  if(mode!=='playing'){announce('');return;}
- if(s.rewinding)announce('Rewinding · release when you are safe');else if(s.windowIntro<1)announce('Michal helps David through the window · 1 Samuel 19:12');else if(s.search)announce('Spotted! Get behind cover and stay hidden until the guards give up.');else if(s.p.roll>0)announce('Safe landing!');else if(page)announce('Psalm scroll · E / X or tap Read');else if(s.p.y<=street.top+.1)announce('Walk up to a rooftop wall and press jump to climb back up.');else if(s.p.hang)announce('Ledge caught! Press jump to climb up.');else if(near)announce('Jonathan is here. Press E or tap Talk.');
+ if(s.rewinding)announce('Rewinding · release when you are safe');else if(s.windowIntro<1)announce('Michal helps David through the window · 1 Samuel 19:12');else if(send)announce('Send a dog to lead a guard away · E / X or tap Send');else if(s.dogs.some(d=>d.lure>0))announce('Your dog is leading a guard away. Slip past!');else if(s.glow>0)announce('Scripture light · A dog that reaches you now becomes your friend.');else if(s.dogs.some(d=>d.still>.1))announce('A dog is close! Move before it catches up.');else if(s.search)announce('Spotted! Get behind cover and stay hidden until the guards give up.');else if(s.p.roll>0)announce('Safe landing!');else if(page)announce('Psalm scroll · E / X or tap Read');else if(s.p.y<=street.top+.1)announce('Walk up to a rooftop wall and press jump to climb back up.');else if(s.p.hang)announce('Ledge caught! Press jump to climb up.');else if(near)announce('Jonathan is here. Press E or tap Talk.');
  else if(s.checkpoint===0&&s.p.z>-4)announce('Move toward the lantern. Hold jump across the first gap.');
  else if(s.checkpoint===0&&s.p.z<-11&&s.p.z>-16)announce('Jump toward the high ledge. David can catch the edge.');
  else if(s.checkpoint===1&&s.p.z>-50)announce('C / crouch hides you behind low cover.');
@@ -79,7 +86,7 @@ function drawHUD(){
 }
 function frame(ms){const dt=Math.min(.05,last?(ms-last)/1000:STEP);last=ms;
  const menuPad=mode!=='playing'?Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard'):null;
- if(menuPad){const down=menuPad.buttons.map(b=>b.pressed);$('#pad-hint').hidden=false;if((down[0]&&!gamepadPrevious[0])||(down[9]&&!gamepadPrevious[9]))primaryAction?.();gamepadPrevious=down;}
+ if(menuPad){const down=menuPad.buttons.map(b=>b.pressed);$('#pad-hint').hidden=false;if(!hear.hidden&&down[2]&&!gamepadPrevious[2])hear.click();if((down[0]&&!gamepadPrevious[0])||(down[9]&&!gamepadPrevious[9]))primaryAction?.();gamepadPrevious=down;}
  if(mode==='playing'){accumulator+=dt*pace;while(accumulator>=STEP){step();accumulator-=STEP;if(mode!=='playing'){accumulator=0;break;}}}else accumulator=0;
  drawHUD();scene.render(s,dt,pace);requestAnimationFrame(frame);
 }

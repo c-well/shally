@@ -54,3 +54,31 @@ export function stepJoint(j,target,dt,min,max,rate=13){
 
 export function nightAmount(time,chapter){const u=Math.max(0,Math.min(1,Math.max(chapter*.36,time/125)));return u*u*(3-2*u);}
 export function awardPsalm(s,ref){if(!psalms.some(p=>p.ref===ref)||s.read.includes(ref))return false;s.read.push(ref);return true;}
+
+export function makeDogs(){return [{x:0,y:5,z:-10},{x:2,y:6.8,z:-26}].map((q,i)=>({...q,id:i,friend:false,face:0,still:0,guard:-1,lure:0,pace:0}));}
+export function patrols(s){return guardPositions(s.time).map((g,i)=>{
+ const dog=s.dogs.find(d=>d.guard===i&&d.lure>0);if(!dog)return g;
+ const u=Math.min(1,(7-dog.lure)/2,dog.lure/1.5),side=dog.side;
+ return {...g,x:g.x+(side*7-g.x)*u,dx:side,distracted:true};
+});}
+export function canSend(s){return s.checkpoint===1&&s.dogs.some(d=>d.friend&&d.lure<=0)&&patrols(s).some(g=>!g.distracted&&Math.hypot(g.x-s.p.x,g.z-s.p.z)<14);}
+function dogFloor(x,z){const on=platforms.find(b=>Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2);if(on)return on.top;
+ // Bound across the short gaps between rooftops.
+ if(x>=-.5&&x<=2.5)for(let i=1;i<5;i++){const a=platforms[i-1],b=platforms[i],start=a.z-a.d/2,end=b.z+b.d/2;if(z<start&&z>end){const t=(z-start)/(end-start);return a.top+(b.top-a.top)*t+.65*Math.sin(Math.PI*t);}}
+ return street.top;}
+export function updateDogs(s,a,dt){
+ const p=s.p;s.glow=Math.max(0,s.glow-dt);
+ if(a.interact&&canSend(s)){const dog=s.dogs.find(d=>d.friend&&d.lure<=0),gs=patrols(s);const i=gs.map((g,i)=>({i,d:g.distracted?Infinity:Math.hypot(g.x-p.x,g.z-p.z)})).sort((a,b)=>a.d-b.d)[0].i;
+ dog.guard=i;dog.lure=7;dog.side=p.x>=0?-1:1;s.events.push('dog-sent');}
+ for(const dog of s.dogs){const dist=Math.hypot(p.x-dog.x,p.z-dog.z);let x=dog.x,z=dog.z,speed=0;
+ if(dog.lure>0){dog.lure=Math.max(0,dog.lure-dt);x=dog.side*7;z=-54-dog.guard*11;speed=6;if(!dog.lure)dog.guard=-1;}
+ else if(dog.friend){x=p.x-(dog.id?1:-1)*.8;z=p.z+1.35;speed=6;}
+ else if(dist<17&&p.z<-.1){x=p.x;z=p.z;speed=3.7;}
+ const dx=x-dog.x,dz=z-dog.z,m=Math.hypot(dx,dz),stride=Math.min(speed*dt,m);dog.pace=stride/dt;
+ if(stride>.0001){dog.face=Math.atan2(dx,dz);dog.x+=dx/m*stride;dog.z+=dz/m*stride;}
+ dog.y+=(dogFloor(dog.x,dog.z)-dog.y)*Math.min(1,dt*12);
+ if(dog.friend)continue;const close=Math.abs(dog.y-p.y)<1.35&&dist<1.4;
+ if(s.glow>0&&dist<3&&Math.abs(dog.y-p.y)<2){dog.friend=true;dog.still=0;s.events.push('dog-friend');continue;}
+ dog.still=close&&s.glow===0&&p.ground&&!p.roll&&!p.climb&&!p.hang&&Math.hypot(p.vx,p.vz)<.1?dog.still+dt:0;
+ if(dog.still>=2){s.failure='dog';s.stumbles++;s.events.push('dog-caught');return;}
+ }}

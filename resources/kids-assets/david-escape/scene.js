@@ -1,5 +1,5 @@
 import * as T from '/kids-assets/vendor/three-0.180.0/three.module.min.js';
-import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,stepJoint} from './world.js?v=nightfall';
+import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,patrols,stepJoint} from './world.js?v=hound-light';
 const color={sand:0xb9a17d,trim:0xd9c394,stone:0x8b9282,grass:0x566e57,wall:0x9d8a6e,crate:0x65513b,rock:0x737d70};
 export function createScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -93,6 +93,13 @@ export function createScene(canvas){
  const michal=person({tunic:0xa45c68,cape:0xf1cc91});michal.root.position.set(-.68,6.36,4.46);michal.root.rotation.y=2.85;
  orb(0,1.65,-.04,.25,.14,.23,0xc98b76,michal.body);box(0,1.37,-.19,.39,.55,.09,0xc98b76,michal.body);
  box(0,6.32,4.65,2.5,.15,.64,0xcab28b);box(0,6.97,4.98,2.45,2.1,.08,0x53483d);
+ const hounds=[0x936643,0x6c5748].map(coat=>{const root=new T.Group();scene.add(root);
+ orb(0,.48,0,.21,.26,.46,coat,root);orb(0,.78,.37,.19,.21,.22,coat,root);orb(0,.72,.54,.13,.105,.19,coat,root);orb(0,.74,.7,.07,.055,.04,0x352d27,root);
+ for(const j of [-1,1]){orb(j*.15,.89,.32,.075,.15,.08,coat,root);orb(j*.13,.82,.51,.028,.033,.03,0x211c19,root);}
+ const tail=orb(0,.58,-.48,.065,.08,.26,coat,root),legs=[];
+ for(const j of [-1,1])for(const k of [-1,1]){const pivot=new T.Group();pivot.position.set(j*.125,.44,k*.25);root.add(pivot);orb(0,-.17,0,.065,.19,.075,coat,pivot);orb(0,-.355,.04,.07,.06,.1,coat,pivot);legs.push(pivot);}
+ const collar=pole(0,.65,.31,.17,.075,0x55b9ca,root);return {root,tail,legs,collar};});
+ const blessing=new T.Sprite(new T.SpriteMaterial({map:glowTexture,color:0x90ceff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));scene.add(blessing);
  const guards=[person({tunic:0x596067,cape:0x7c6354,guard:true}),person({tunic:0x596067,cape:0x7c6354,guard:true})];
  const coneGeo=new T.CircleGeometry(7.4,24,-.98,1.96);coneGeo.rotateX(-Math.PI/2);
  const cones=guards.map(()=>{const m=new T.Mesh(coneGeo,new T.MeshBasicMaterial({color:0xeac681,transparent:true,opacity:.12,depthWrite:false,side:T.DoubleSide}));scene.add(m);return m;});
@@ -139,7 +146,9 @@ export function createScene(canvas){
   if(u<1){const climb=Math.min(1,u/.38),lower=Math.max(0,(u-.38)/.62);david.root.position.set(.45+.55*climb,6.43+.3*Math.sin(climb*Math.PI)-1.43*lower,4.65-.55*climb-1.1*lower);david.root.rotation.y=Math.PI;animatePerson(david,0,anim,false,u>.32&&u<.93,true);}
   animatePerson(michal,0,anim);michal.limbs[0].arm.rotation.z=-2.55+.26*Math.sin(anim*6);michal.limbs[0].arm.rotation.x=-.32;
   animatePerson(jonathan,0,anim);jonathan.root.rotation.y=Math.atan2(p.x-JONATHAN.x,p.z-JONATHAN.z);
-  guardPositions(s.time).forEach((g,i)=>{guards[i].root.position.set(g.x,g.y,g.z);guards[i].root.rotation.y=Math.atan2(g.dx,0);animatePerson(guards[i],2,anim+i);cones[i].position.set(g.x,1.52,g.z);cones[i].rotation.z=g.dx>0?0:Math.PI;cones[i].material.opacity=s.checkpoint===1?.3:0;});
+  patrols(s).forEach((g,i)=>{guards[i].root.position.set(g.x,g.y,g.z);guards[i].root.rotation.y=Math.atan2(g.dx,0);animatePerson(guards[i],2,anim+i);cones[i].position.set(g.x,1.52,g.z);cones[i].rotation.z=g.dx>0?0:Math.PI;cones[i].material.opacity=s.checkpoint===1&&!g.distracted?.3:0;});
+  blessing.visible=s.glow>0;blessing.position.set(p.x,p.y+.95,p.z);blessing.scale.set(2.8,3.1,1);blessing.material.opacity=Math.min(1,s.glow*1.8)*(.74+.15*Math.sin(anim*4));
+  s.dogs.forEach((d,i)=>{const h=hounds[i];h.root.position.set(d.x,d.y,d.z);h.root.rotation.y=d.face;h.collar.visible=d.friend;h.tail.rotation.y=Math.sin(anim*(d.friend?9:4)+i)*.48;h.legs.forEach((l,k)=>l.rotation.x=Math.sin(anim*10+i+(k===0||k===3?0:Math.PI))*Math.min(.7,d.pace*.14));});
   physicalPose(david,dt,p.vy,p.ground,p.roll>0?Math.sin(Math.PI*p.roll/.65):p.crouch?.55:0);
   physicalPose(michal,dt);physicalPose(jonathan,dt);for(const guard of guards)physicalPose(guard,dt);
   if(s.events.includes('land')||s.events.includes('jump'))puff(p);

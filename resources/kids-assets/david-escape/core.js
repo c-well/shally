@@ -1,4 +1,4 @@
-import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street} from './world.js?v=nightfall';
+import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street,makeDogs,patrols,updateDogs} from './world.js?v=hound-light';
 export const STEP=1/60;
 const R=.28, HEIGHT=1.65, GRAVITY=21, JUMP=8.7;
 const colliders=[...platforms,...obstacles,street];
@@ -7,9 +7,9 @@ const copy=p=>({...p,hang:p.hang?{...p.hang}:null,climb:p.climb?{...p.climb}:nul
 export function createState(checkpoint=0){
  const c=checkpoints[clamp(Number.isInteger(checkpoint)?checkpoint:0,0,2)];
  return {p:{x:c.x,y:c.y,z:c.z,vx:0,vy:0,vz:0,face:Math.PI,climb:null,ground:true,roll:0,coyote:.12,jumpBuffer:0,hang:null,crouch:false},
- read:[],search:false,time:0,checkpoint:c.id,alarm:0,history:[],failure:null,completed:false,rewinding:false,events:[],jumpWas:false,climbWas:false,stumbles:0};
+ dogs:makeDogs(),glow:0,read:[],search:false,time:0,checkpoint:c.id,alarm:0,history:[],failure:null,completed:false,rewinding:false,events:[],jumpWas:false,climbWas:false,stumbles:0};
 }
-export function restart(s){const n=createState(s.checkpoint);n.read=[...s.read];n.stumbles=s.stumbles;Object.assign(s,n);}
+export function restart(s){const n=createState(s.checkpoint);n.read=[...s.read];n.dogs.forEach((d,i)=>d.friend=s.dogs[i].friend);n.stumbles=s.stumbles;Object.assign(s,n);}
 function horizontalOverlap(p,b,pad=R){const q=bounds(b);return p.x+pad>q.minX&&p.x-pad<q.maxX&&p.z+pad>q.minZ&&p.z-pad<q.maxZ;}
 function moveAxis(p,axis,amount){
  p[axis]+=amount;const h=p.crouch?.95:HEIGHT;
@@ -46,11 +46,12 @@ export function visibleToGuard(p,g){
 export function tick(s,input={},dt=STEP){
  const a={x:0,z:0,jump:false,climb:false,crouch:false,rewind:false,interact:false,...input};dt=clamp(dt,0,STEP);s.events=[];
  if(a.rewind&&s.history.length>1&&!s.completed){
-  const snap=s.history.pop();Object.assign(s,{p:copy(snap.p),time:snap.time,alarm:snap.alarm,search:!!snap.search,failure:null,rewinding:true});s.jumpWas=!!a.jump;s.climbWas=!!a.climb;return;
+  const snap=s.history.pop();Object.assign(s,{p:copy(snap.p),dogs:snap.dogs.map(d=>({...d})),glow:snap.glow,time:snap.time,alarm:snap.alarm,search:!!snap.search,failure:null,rewinding:true});s.jumpWas=!!a.jump;s.climbWas=!!a.climb;return;
  }
  s.rewinding=false;if(s.failure||s.completed)return;
- s.history.push({p:copy(s.p),time:s.time,alarm:s.alarm,search:s.search});if(s.history.length>300)s.history.shift();
+ s.history.push({p:copy(s.p),dogs:s.dogs.map(d=>({...d})),glow:s.glow,time:s.time,alarm:s.alarm,search:s.search});if(s.history.length>300)s.history.shift();
  s.time+=dt;const p=s.p;
+ if(p.roll>0||p.climb||p.hang)updateDogs(s,{...a,interact:false},dt);
  const agility=1+.1*s.read.length;
  const jumpPressed=a.jump&&!s.jumpWas,climbPressed=a.climb&&!s.climbWas;s.jumpWas=!!a.jump;s.climbWas=!!a.climb;
  if(p.roll>0){p.roll=Math.max(0,p.roll-dt);moveAxis(p,'x',Math.sin(p.face)*1.25*dt);moveAxis(p,'z',Math.cos(p.face)*1.25*dt);return;}
@@ -78,7 +79,7 @@ export function tick(s,input={},dt=STEP){
  }
  catchLedge(s,a);
  if(p.y<-4){s.failure='fall';s.stumbles++;s.events.push('fall');return;}
- const seen=s.checkpoint===1&&guardPositions(s.time).some(g=>visibleToGuard(p,g));
+ updateDogs(s,a,dt);if(s.failure)return;const seen=s.checkpoint===1&&patrols(s).some(g=>!g.distracted&&visibleToGuard(p,g));
  s.alarm=clamp(s.alarm+(seen?dt*1.05:-dt*(s.search?.42:1.9)),0,1);
  if(!s.search&&s.alarm>=1){s.search=true;s.events.push('spotted');}else if(s.search&&s.alarm===0){s.search=false;s.events.push('escaped');}
  if(p.ground&&s.checkpoint===0&&p.z<=-33&&p.z>=-37&&Math.abs(p.x)<4){s.checkpoint=1;s.history=[];s.alarm=0;s.events.push('checkpoint');}

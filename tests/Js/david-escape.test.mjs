@@ -66,3 +66,14 @@ test('joint impulses settle and respect limits at phone and desktop frame rates'
 test('scripture improves actual speed, does not stack twice, and survives checkpoint restart',async()=>{
  const {awardPsalm,psalms,nightAmount}=await import('../../resources/kids-assets/david-escape/world.js');const a=createState(),b=createState();for(const v of psalms){assert.ok(awardPsalm(b,v.ref));assert.equal(awardPsalm(b,v.ref),false);}restart(b);assert.equal(b.read.length,3);for(let i=0;i<14;i++){tick(a,{z:-1});tick(b,{z:-1});}assert.ok(b.p.vz<a.p.vz);assert.equal(nightAmount(0,0),0);assert.ok(nightAmount(0,2)>0.7);assert.equal(nightAmount(200,0),1);
 });
+
+test('chasing dogs cannot catch moving David; a sustained stop can trigger a rewindable catch',()=>{
+ let s=createState();Object.assign(s.p,{x:0,y:5,z:-9});for(let i=0;i<150;i++){tick(s,{x:Math.cos(i*.045),z:Math.sin(i*.045)});assert.notEqual(s.failure,'dog');}
+ s=createState();Object.assign(s.p,{x:0,y:5,z:-10,vx:0,vy:0,vz:0,ground:true});Object.assign(s.dogs[0],{x:0,y:5,z:-10,still:0});for(let i=0;i<119;i++)tick(s,{});assert.equal(s.failure,null);for(let i=0;i<5;i++)tick(s,{});assert.equal(s.failure,'dog');tick(s,{rewind:true});assert.equal(s.failure,null);
+});
+test('only a nearby dog joins in the light, never after it expires; friends remain after restart',()=>{
+ const s=createState();Object.assign(s.p,{z:-10});s.glow=7;tick(s,{});assert.ok(s.dogs[0].friend);assert.ok(!s.dogs[1].friend);s.dogs[1].z=-35;for(let i=0;i<425;i++)tick(s,{});assert.equal(s.glow,0);Object.assign(s.dogs[1],{x:2,y:6.8,z:-26});Object.assign(s.p,{x:2,y:6.8,z:-26});tick(s,{});assert.ok(!s.dogs[1].friend);s.glow=7;tick(s,{});assert.ok(s.dogs[1].friend);restart(s);assert.ok(s.dogs.every(d=>d.friend));
+});
+test('command draws a guard away for seven seconds; patrol and companion then resume',async()=>{
+ const {patrols,canSend}=await import('../../resources/kids-assets/david-escape/world.js');const s=createState(1);Object.assign(s.p,{x:4,y:1.5,z:-53});assert.ok(!canSend(s));s.dogs[0].friend=true;s.dogs[1].friend=true;assert.ok(canSend(s));tick(s,{interact:true});const dog=s.dogs[0],id=dog.guard;assert.ok(id>=0);assert.ok(patrols(s)[id].distracted);for(let i=0;i<120;i++)tick(s,{});assert.ok(patrols(s)[id].x < -6);assert.equal(s.alarm,0);for(let i=0;i<310;i++)tick(s,{});assert.equal(dog.guard,-1);assert.ok(!patrols(s)[id].distracted);assert.ok(dog.friend);
+});
