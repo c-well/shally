@@ -1,5 +1,5 @@
 import * as T from '/kids-assets/vendor/three-0.180.0/three.module.min.js';
-import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,ladders,patrols,stepJoint} from './world.js?v=farewell';
+import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,cityLimits,ladders,patrols,stepJoint} from './world.js?v=open-city';
 const color={sand:0xb9a17d,trim:0xd9c394,stone:0x8b9282,grass:0x566e57,wall:0x9d8a6e,crate:0x65513b,rock:0x737d70};
 export function createScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -29,8 +29,12 @@ export function createScene(canvas){
  function pole(x,y,z,r,h,c,parent=scene){const m=new T.Mesh(cylinder,mat(c));m.position.set(x,y,z);m.scale.set(r,h,r);parent.add(m);return m;}
  function rng(n){return Math.abs(Math.sin(n*173.17+21.5)*43758.5453)%1;}
  for(const p of [street,...platforms,...obstacles]){
-  const h=p.top-p.bottom,c=color[p.kind]||color.sand;
-  const structure=box(p.x,p.bottom+h/2,p.z,p.w,h,p.d,c,scene,true);if(['roof','wall','stone'].includes(p.kind))structure.material=mat(c,{map:masonry});
+  const h=p.top-p.bottom,c=p.kind==='bridge'?0x967250:color[p.kind]||color.sand;
+  const structure=box(p.x,p.bottom+h/2,p.z,p.w,h,p.d,c,scene,true);if(['roof','house','wall','stone'].includes(p.kind))structure.material=mat(c,{map:masonry});
+  if(p.kind==='house'){box(p.x,p.top+.04,p.z,p.w+.12,.08,p.d+.12,0xd3b894);
+   const front=p.z+p.d/2+.04;box(p.x,street.top+1.25,front,1.25,2.5,.08,0x634e40);
+   for(const k of [-1,1]){box(p.x+k*3,p.top-1.8,front,.86,1.24,.08,0x584c3e);box(p.x+k*3,p.top-2.44,front,.98,.12,.18,0xc9a676);}
+   const awning=box(p.x,street.top+2.8,front+.65,3.4,.10,1.45,p.x<0?0x9c6652:0x5d8880);awning.rotation.x=.09;}
   if(p.kind==='roof'){
    box(p.x,p.top+.025,p.z,p.w+.18,.05,p.d+.18,color.trim);
    // Blockwork gives roof edges depth and scale without a flat illustrated facade.
@@ -42,8 +46,8 @@ export function createScene(canvas){
    box(p.x,p.top+.035,p.z,p.w+.08,.07,p.d+.08,0x947750);
   }
  }
- for(const l of ladders){const height=l.top-l.base;for(const side of [-1,1])box(l.x,l.base+height/2+.24,l.z+side*.33,.12,height+.48,.12,0x805533);
-  for(let h=.25;h<=height+.1;h+=.43)box(l.x+.01,l.base+h,l.z,.12,.09,.71,0xd3a56c);}
+ for(const l of ladders){const height=l.top-l.base;for(const side of [-1,1])box(l.x+(l.axis?.33*side:0),l.base+height/2+.24,l.z+(l.axis?0:side*.33),.12,height+.48,.12,0x805533);
+  for(let h=.25;h<=height+.1;h+=.43)box(l.x+.01,l.base+h,l.z,l.axis?.71:.12,.09,l.axis?.12:.71,0xd3a56c);}
  // Michal's doorway and a visible rope mark the starting point.
  box(-2.1,6.75,4.65,1.8,3.5,.5,0xaf9879);box(2.1,6.75,4.65,1.8,3.5,.5,0xaf9879);box(0,8.4,4.65,2.4,.45,.5,0xd5ba8c);
  pole(1.1,6.8,4.1,.035,3.7,0xd9c18d);box(0,5.03,3.5,2.2,.05,1.5,0x935b48);
@@ -54,7 +58,10 @@ export function createScene(canvas){
  for(let i=0;i<10;i++){const z=-46-i*3;box(-8.97,3.9,z,.12,2.8,.24,0xd1b68c);box(8.97,3.9,z,.12,2.8,.24,0xd1b68c);}
  for(const x of [-8.8,8.8])for(const z of [-51,-64]){const banner=box(x,4.2,z,.07,1.7,.8,0x3d6572);banner.rotation.x=.08;pole(x,5.15,z,.04,1.1,0xbeb18e).rotation.x=Math.PI/2;}
  box(0,-7,-48,180,.5,240,0x8e836b);
- for(let i=0;i<44;i++){const side=i%2?1:-1,x=side*(12+rng(i)*25),z=14-i*2.3,h=3+rng(i+50)*6,w=3+rng(i+20)*4,d=4+rng(i+9)*3;const house=box(x,h/2-3,z,w,h,d,[0x9f9985,0xa7987f,0xafa185][i%3]);house.material=mat(0xb7ab91,{map:masonry});box(x,h-2.94,z,w+.2,.15,d+.2,0xc4b796);for(const dx of [-w*.28,w*.28]){box(x+dx,h-4.1,z+d/2+.025,.55,.95,.04,0x4e5b59);box(x+dx,h-3.55,z+d/2+.07,.72,.12,.14,0xc1b295);}for(const xx of [-w/2,w/2])box(x+xx,h-2.65,z,.16,.6,d,0xb8ab8f);if(i%3===0)orb(x,h-2.85,z,w*.35,w*.25,w*.35,0xb2a588);}
+ for(let i=0;i<44;i++){const side=i%2?1:-1,x=side*(61+rng(i)*17),z=14-i*2.3,h=3+rng(i+50)*6,w=3+rng(i+20)*4,d=4+rng(i+9)*3;const house=box(x,h/2-3,z,w,h,d,[0x9f9985,0xa7987f,0xafa185][i%3]);house.material=mat(0xb7ab91,{map:masonry});box(x,h-2.94,z,w+.2,.15,d+.2,0xc4b796);for(const dx of [-w*.28,w*.28]){box(x+dx,h-4.1,z+d/2+.025,.55,.95,.04,0x4e5b59);box(x+dx,h-3.55,z+d/2+.07,.72,.12,.14,0xc1b295);}for(const xx of [-w/2,w/2])box(x+xx,h-2.65,z,.16,.6,d,0xb8ab8f);if(i%3===0)orb(x,h-2.85,z,w*.35,w*.25,w*.35,0xb2a588);}
+ // Low perimeter masonry signals the world edge; the whole district has a solid floor.
+ for(const x of [cityLimits.left-.6,cityLimits.right+.6])box(x,-1.9,-65,.7,1.8,210,0xa99578);
+ for(const z of [cityLimits.far-.6,cityLimits.near+.6])box(0,-1.9,z,104,1.8,.7,0xa99578);
  // A few suspended cloth shades and timber beams break up the stone silhouettes.
  for(const [x,z] of [[-11,-12],[12,-28],[-12,-43]]){const shade=box(x,3,z,5,.04,3,0x8c674f);shade.rotation.z=.09;pole(x-2,1,z-1,.06,4,0x655842);pole(x+2,1.3,z+1,.06,4.6,0x655842);}
  const lanterns=[];

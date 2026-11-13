@@ -12,6 +12,26 @@ export const platforms = [
  {id:'courtyard',x:0,z:-60,w:18,d:30,top:1.5,bottom:-3,kind:'stone'},
  {id:'field',x:0,z:-110,w:60,d:70,top:1.5,bottom:-3,kind:'grass'},
 ];
+// Two traversable loops flank the main escape. Roofs, alleys and bridge decks
+// share their authored geometry with physics, camera obstruction and rendering.
+export const districtRoofs=[];
+for(const side of [-1,1])for(let row=0;row<4;row++)for(let col=0;col<2;col++){
+ const x=side*(14+col*15),z=5-row*14,top=4.8+((row+col+(side>0?1:0))%3)*.55;
+ const b={id:'district-'+side+'-'+row+'-'+col,x,z,w:10,d:11,top,bottom:-3,kind:'house'};
+ districtRoofs.push(b);platforms.push(b);
+}
+function deck(id,x,z,w,d,top){platforms.push({id,x,z,w,d,top,bottom:top-.24,kind:'bridge'});}
+for(const b of districtRoofs){
+ const outer=Math.abs(b.x)>20,side=Math.sign(b.x);
+ if(!outer)deck('cross-'+b.id,b.x+side*7.5,b.z,5.8,2.1,b.top);
+ if(b.z>-37)deck('lane-'+b.id,b.x,b.z-7,2.1,3.8,b.top);
+}
+for(const side of [-1,1]){
+ deck('window-link'+side,side*6,1,6.5,1.9,5);
+ deck('terrace-link'+side,side*7,-35,5.5,2,5);
+}
+export const cityLimits={left:-51,right:51,near:39,far:-169};
+export function areaName(p){if(p.z<-75)return 'Olive fields';if(p.z<-40)return 'Courtyard district';return p.x<-8?'West market':p.x>8?'East terraces':'Lantern rooftops';}
 export const obstacles = [
  {id:'cover1',x:0,z:-50,w:3.2,d:1.5,top:2.85,bottom:1.5,kind:'crate'},
  {id:'cover2',x:-5,z:-57,w:2,d:2,top:3.05,bottom:1.5,kind:'crate'},
@@ -37,7 +57,7 @@ export function guardPositions(time) {
 }
 export const bounds = b => ({minX:b.x-b.w/2,maxX:b.x+b.w/2,minZ:b.z-b.d/2,maxZ:b.z+b.d/2});
 
-export const street={id:'roof-lane',x:0,z:-15,w:22,d:50,top:-2.8,bottom:-3.25,kind:'sand'};
+export const street={id:'roof-lane',x:0,z:-65,w:104,d:210,top:-2.8,bottom:-3.25,kind:'sand'};
 export const psalms=[
  {x:-5,y:3.05,z:-57,ref:'Psalm 3:3',verse:'But thou, O LORD, art a shield for me; my glory, and the lifter up of mine head.'},
  {x:-3,y:3.05,z:-94,ref:'Psalm 16:11',verse:'Thou wilt shew me the path of life: in thy presence is fulness of joy; at thy right hand there are pleasures for evermore.'},
@@ -81,10 +101,12 @@ export function updateDogs(s,a,dt){
  dog.y+=(dogFloor(dog.x,dog.z)-dog.y)*Math.min(1,dt*12);
  if(dog.friend)continue;const close=Math.abs(dog.y-p.y)<1.35&&dist<1.4;
  if(s.glow>0&&dist<3&&Math.abs(dog.y-p.y)<2){dog.friend=true;dog.still=0;s.events.push('dog-friend');continue;}
- dog.still=close&&s.glow===0&&p.ground&&!p.roll&&!p.climb&&!p.hang&&Math.hypot(p.vx,p.vz)<.1?dog.still+dt:0;
+ dog.still=close&&s.glow===0&&p.ground&&!p.roll&&!p.climb&&!p.hang&&Math.hypot(p.vx,p.vz)<.1&&Math.hypot(a.x||0,a.z||0)<.1?dog.still+dt:0;
  if(dog.still>=2){s.failure='dog';s.stumbles++;s.events.push('dog-caught');return;}
  }}
 
 // Rails, interaction and climb targets use the same authored locations.
-export const ladders=[...platforms.filter(p=>p.kind==='roof'),obstacles.find(p=>p.id==='field-stone')].map(b=>({x:b.x+b.w/2+.17,z:b.z,base:b.kind==='rock'?1.5:street.top,top:b.top,tx:b.x+b.w/2-.5}));
+export const ladders=[...platforms.filter(p=>p.kind==='roof'||p.kind==='house'),platforms.find(p=>p.id==='field'),platforms.find(p=>p.id==='courtyard'),obstacles.find(p=>p.id==='field-stone')].map(b=>({x:b.x+b.w/2+.17,z:b.id==='courtyard'?-46:b.z,base:b.kind==='rock'?1.5:street.top,top:b.top,tx:b.x+b.w/2-.5}));
 export function nearLadder(p){return ladders.find(l=>Math.abs(p.y-l.base)<.25&&Math.abs(p.z-l.z)<.7&&Math.abs(p.x-l.x)<.85);}
+
+const courtLadder=ladders.find(l=>l.z===-46);Object.assign(courtLadder,{axis:'z',x:6,z:-44.82,tx:6,tz:-45.55});

@@ -1,4 +1,4 @@
-import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street,makeDogs,patrols,updateDogs,nearLadder} from './world.js?v=farewell';
+import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street,makeDogs,patrols,updateDogs,nearLadder,cityLimits} from './world.js?v=open-city';
 export const STEP=1/60;
 const R=.28, HEIGHT=1.65, GRAVITY=21, JUMP=8.7;
 const colliders=[...platforms,...obstacles,street];
@@ -55,12 +55,12 @@ export function tick(s,input={},dt=STEP){
  const agility=1+.1*s.read.length;
  const jumpPressed=a.jump&&!s.jumpWas,climbPressed=a.climb&&!s.climbWas;s.jumpWas=!!a.jump;s.climbWas=!!a.climb;
  if(p.roll>0){p.roll=Math.max(0,p.roll-dt);moveAxis(p,'x',Math.sin(p.face)*1.25*dt);moveAxis(p,'z',Math.cos(p.face)*1.25*dt);return;}
- const ladder=p.ground&&nearLadder(p);if(ladder&&(jumpPressed||climbPressed)){p.face=-Math.PI/2;p.climb={ladder:true,x:p.x,y:p.y,z:p.z,tx:ladder.tx,ty:ladder.top,tz:ladder.z,t:0,duration:(ladder.top-ladder.base)/3.6+.45};p.vx=p.vz=p.vy=0;p.ground=false;s.events.push('climb');return;}
+ const ladder=p.ground&&nearLadder(p);if(ladder&&(jumpPressed||climbPressed)){p.face=-Math.PI/2;p.climb={ladder:true,x:p.x,y:p.y,z:p.z,tx:ladder.tx,ty:ladder.top,tz:ladder.tz??ladder.z,t:0,duration:(ladder.top-ladder.base)/3.6+.45};p.vx=p.vz=p.vy=0;p.ground=false;s.events.push('climb');return;}
  if(p.ground&&Math.abs(p.y-street.top)<.01&&(jumpPressed||climbPressed)){
   const roofs=platforms.filter(b=>b.kind==='roof').map(b=>{const q=bounds(b),x=clamp(p.x,q.minX+.5,q.maxX-.5),z=clamp(p.z,q.minZ+.5,q.maxZ-.5);return {x,z,y:b.top,d:Math.hypot(x-p.x,z-p.z)};}).sort((a,b)=>a.d-b.d);
   const h=roofs[0];if(h.d<2){p.climb={x:p.x,y:p.y,z:p.z,tx:h.x,ty:h.y,tz:h.z,t:0,duration:1.15};p.ground=false;s.events.push('climb');return;}
  }
- if(p.climb){const c=p.climb;c.t=Math.min(1,c.t+dt*agility/(c.duration||.32));const u=c.t*c.t*(3-2*c.t);const cross=c.ladder?Math.max(0,(u-.84)/.16):u;p.x=c.x+(c.tx-c.x)*cross;p.y=c.y+(c.ty-c.y)*(c.ladder?Math.min(1,u/.84):u);p.z=c.z+(c.tz-c.z)*u;if(c.t===1){p.climb=null;p.ground=true;p.coyote=.12;}return;}
+ if(p.climb){const c=p.climb;c.t=Math.min(1,c.t+dt*agility/(c.duration||.32));const u=c.t*c.t*(3-2*c.t);const cross=c.ladder?Math.max(0,(u-.84)/.16):u;p.x=c.x+(c.tx-c.x)*cross;p.y=c.y+(c.ty-c.y)*(c.ladder?Math.min(1,u/.84):u);p.z=c.z+(c.tz-c.z)*(c.ladder?cross:u);if(c.t===1){p.climb=null;p.ground=true;p.coyote=.12;}return;}
  if(p.hang){if(jumpPressed||climbPressed){const h=p.hang;p.climb={x:p.x,y:p.y,z:p.z,tx:h.x,ty:h.y,tz:h.z,t:0};p.hang=null;p.ground=false;s.events.push('climb');}else if(a.crouch){p.hang=null;p.vy=-2;p.y-=.15;}return;}
  p.crouch=!!a.crouch&&p.ground;
  if(jumpPressed)p.jumpBuffer=.15;else p.jumpBuffer=Math.max(0,p.jumpBuffer-dt);
@@ -72,19 +72,19 @@ export function tick(s,input={},dt=STEP){
  const smoothing=1-Math.exp(-dt*(p.ground?18:7)*agility);p.vx+=(tx-p.vx)*smoothing;p.vz+=(tz-p.vz)*smoothing;
  if(mag>.1)p.face=Math.atan2(a.x,a.z);
  moveAxis(p,'x',p.vx*dt);moveAxis(p,'z',p.vz*dt);
- if(s.checkpoint===0&&p.y<4.9){p.x=clamp(p.x,-10,10);p.z=clamp(p.z,-39,9);}
+ p.x=clamp(p.x,cityLimits.left,cityLimits.right);p.z=clamp(p.z,cityLimits.far,cityLimits.near);
  const oldY=p.y;p.vy-=GRAVITY*dt;p.y+=p.vy*dt;const wasGround=p.ground;p.ground=false;
  for(const b of colliders){if(!horizontalOverlap(p,b))continue;
   if(p.vy<=0&&oldY>=b.top-.06&&p.y<=b.top){if(!wasGround&&p.vy < -10){p.roll=.65;p.crouch=false;s.events.push('roll');}p.y=b.top;p.vy=0;p.ground=true;if(!wasGround)s.events.push('land');}
   else if(p.vy>0&&oldY+HEIGHT<=b.bottom&&p.y+HEIGHT>b.bottom){p.y=b.bottom-HEIGHT;p.vy=0;}
  }
  catchLedge(s,a);
- if(p.y<-4){s.failure='fall';s.stumbles++;s.events.push('fall');return;}
+ if(p.y<street.top-.5){p.y=street.top;p.vy=0;p.ground=true;p.roll=.65;s.events.push('roll');}
  updateDogs(s,a,dt);if(s.failure)return;const seen=s.checkpoint===1&&patrols(s).some(g=>!g.distracted&&visibleToGuard(p,g));
  s.alarm=clamp(s.alarm+(seen?dt*1.05:-dt*(s.search?.42:1.9)),0,1);
  if(!s.search&&s.alarm>=1){s.search=true;s.events.push('spotted');}else if(s.search&&s.alarm===0){s.search=false;s.events.push('escaped');}
- if(p.ground&&s.checkpoint===0&&p.z<=-33&&p.z>=-37&&Math.abs(p.x)<4){s.checkpoint=1;s.history=[];s.alarm=0;s.events.push('checkpoint');}
- if(s.checkpoint===1&&p.z<=-75&&!s.read.includes('Psalm 3:3')){p.z=-75;p.vz=Math.max(0,p.vz);}
- if(p.ground&&s.checkpoint===1&&!s.search&&p.z<=-77){s.checkpoint=2;s.history=[];s.alarm=0;s.events.push('checkpoint');}
+ if(p.ground&&s.checkpoint===0&&p.z<=-33&&p.z>=-75){s.checkpoint=1;s.history=[];s.alarm=0;s.events.push('checkpoint');}
+ if(s.checkpoint===1&&p.z<=-75&&Math.abs(p.x)<2.3&&!s.read.includes('Psalm 3:3')){p.z=-75;p.vz=Math.max(0,p.vz);}
+ if(p.ground&&s.checkpoint===1&&s.read.includes('Psalm 3:3')&&!s.search&&p.z<=-77){s.checkpoint=2;s.history=[];s.alarm=0;s.events.push('checkpoint');}
  if(s.checkpoint===2&&s.read.includes('Psalm 16:11')&&a.interact&&Math.hypot(p.x-JONATHAN.x,p.z-JONATHAN.z)<2.6){s.completed=true;s.events.push('complete');}
 }

@@ -15,5 +15,5 @@
 </main>
 @include('kids.audio')
 <script src="/kids-adventures/little-light/tracking.js?v=david1"></script>
-<script type="module" src="/kids-assets/david-escape/game.js?v=farewell"></script>
+<script type="module" src="/kids-assets/david-escape/game.js?v=open-city"></script>
 </body></html>

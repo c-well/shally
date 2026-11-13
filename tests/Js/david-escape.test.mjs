@@ -89,3 +89,18 @@ test('both challenge scrolls can be reached by jumping from their approach; the 
 test('all marked ladders lift David onto walkable tops, including the field stone',async()=>{
  const {ladders}=await import('../../resources/kids-assets/david-escape/world.js');for(const l of ladders){const s=createState(l.base===1.5?2:0);Object.assign(s.p,{x:l.x+.25,z:l.z,y:l.base,ground:true});tick(s,{jump:true});assert.ok(s.p.climb?.ladder);for(let i=0;i<260;i++)tick(s,{});assert.equal(s.p.y,l.top);assert.ok(s.p.ground);assert.equal(s.failure,null);}
 });
+test('falls in the outer districts and beyond field edges land safely with the same progress',()=>{
+ for(const [cp,x,z] of [[0,-43,-12],[0,44,-38],[1,-22,-61],[2,35,-105],[2,14,-153],[2,50,-168]]){
+ const s=createState(cp);s.read=['Psalm 23:1'];Object.assign(s.p,{x,z,y:8,ground:false,vy:-2});let rolled=false;
+ for(let i=0;i<160;i++){tick(s,{});rolled ||= s.events.includes('roll');}
+ assert.equal(s.failure,null);assert.equal(s.p.y,-2.8);assert.ok(rolled&&s.p.ground);assert.equal(s.p.roll,0);assert.equal(s.stumbles,0);assert.deepEqual(s.read,['Psalm 23:1']);
+ }});
+test('both districts are reachable on foot from the window and have ground return routes',async()=>{
+ const {districtRoofs,ladders}=await import('../../resources/kids-assets/david-escape/world.js');assert.equal(districtRoofs.length,16);
+ for(const side of [-1,1]){const s=createState();s.dogs.forEach(d=>d.friend=true);walk(s,side*2,1);walk(s,side*7,1);walk(s,side*13,1,{jump:true});assert.ok(s.p.y>4);assert.equal(s.failure,null);
+ const roof=districtRoofs.find(b=>b.x===side*29&&b.z===-37);const l=ladders.find(l=>l.tx===roof.x+roof.w/2-.5&&l.z===roof.z);assert.ok(l);
+ }
+});
+test('pushing against a corner does not let dogs catch an actively evading player',()=>{
+ const s=createState();Object.assign(s.p,{x:3.40,z:0,y:-2.8,ground:true});Object.assign(s.dogs[0],{x:3.5,z:0,y:-2.8});for(let i=0;i<220;i++)tick(s,{x:-1});assert.equal(s.failure,null);
+});
