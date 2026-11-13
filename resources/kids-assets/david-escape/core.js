@@ -1,4 +1,4 @@
-import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street,makeDogs,patrols,updateDogs,nearLadder} from './world.js?v=ladder-hero';
+import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street,makeDogs,patrols,updateDogs,nearLadder} from './world.js?v=farewell';
 export const STEP=1/60;
 const R=.28, HEIGHT=1.65, GRAVITY=21, JUMP=8.7;
 const colliders=[...platforms,...obstacles,street];

@@ -1,5 +1,5 @@
 import * as T from '/kids-assets/vendor/three-0.180.0/three.module.min.js';
-import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,ladders,patrols,stepJoint} from './world.js?v=ladder-hero';
+import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,ladders,patrols,stepJoint} from './world.js?v=farewell';
 const color={sand:0xb9a17d,trim:0xd9c394,stone:0x8b9282,grass:0x566e57,wall:0x9d8a6e,crate:0x65513b,rock:0x737d70};
 export function createScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -80,14 +80,14 @@ export function createScene(canvas){
   for(let i=0;i<13;i++){const a=i*2.4;orb(Math.cos(a)*.17,1.61+(i%3)*.035,Math.sin(a)*.15,.09,.095,.09,hair,body);}
   // Small facial details; the camera mostly sees David's silhouette and cape.
   for(const x of [-.075,.075])orb(x,1.48,.191,.018,.018,.013,0x302d29,body);
-  orb(0,1.42,.204,.035,.04,.03,0xbe906e,body);
+  orb(0,1.42,.204,.035,.04,.03,skin,body);
   const cloth=box(0,.97,-.24,.45,.7,.07,cape,body);cloth.rotation.x=-.12;
   const limbs=[];
   for(const side of [-1,1]){
    const arm=new T.Group();arm.position.set(side*.29,1.17,0);body.add(arm);pole(0,-.16,0,.075,.32,tunic,arm);const elbow=new T.Group();elbow.position.y=-.31;arm.add(elbow);pole(0,-.09,.015,.055,.23,skin,elbow);orb(0,-.23,.025,.065,.07,.065,skin,elbow);
    const leg=new T.Group();leg.position.set(side*.12,.63,0);body.add(leg);pole(0,-.2,0,.083,.38,0x887557,leg);const knee=new T.Group();knee.position.y=-.36;leg.add(knee);pole(0,-.1,.01,.08,.22,0x594c3c,knee);box(0,-.22,.055,.17,.12,.29,0x473d32,knee);limbs.push({arm,leg,knee,elbow,side,joints:{}});
   }
-  if(guard){pole(.42,.95,0,.025,1.9,0x705b43,root);const spear=new T.Mesh(new T.ConeGeometry(.075,.22,4),mat(0x9ca7a1));spear.position.set(.42,1.98,0);root.add(spear);}
+  if(guard){for(const m of body.children){if(m.position.y>=1.6&&m.scale.x===.09)m.visible=false;}cloth.visible=false;orb(0,1.66,0,.255,.178,.235,0x586168,body);pole(0,1.605,0,.257,.065,0x786e59,body);for(const side of [-1,1])box(side*.214,1.49,-.015,.061,.19,.115,0x596268,body);pole(0,.79,0,.311,.085,0x605044,body);pole(.42,.95,0,.025,1.9,0x705b43,root);const spear=new T.Mesh(new T.ConeGeometry(.075,.22,4),mat(0x9ca7a1));spear.position.set(.42,1.98,0);root.add(spear);}
   return {root,body,limbs,cloth,rig:{}};
  }
  const scrolls=psalms.map(v=>{const g=new T.Group();scene.add(g);g.position.set(v.x,v.y+.65,v.z);box(0,0,0,.52,.38,.045,0xffdc92,g);for(const y of [-.19,.19])pole(0,y,0,.065,.58,0xdcac66,g).rotation.z=Math.PI/2;for(const y of [-.08,0,.08])box(0,y,.026,.32,.014,.008,0x916f40,g);return g;});
@@ -95,14 +95,21 @@ export function createScene(canvas){
  // The hero has his own silhouette: short coils, a woven mantle and a sling bag.
  for(let k=0;k<30;k++){const a=k*2.39996,r=.205*Math.sqrt((k+.4)/30);orb(Math.cos(a)*r,1.72-.075*r/.205,Math.sin(a)*r,.058,.066,.058,k%3?0x30231e:0x443026,david.body);}
  for(const side of [-1,1]){orb(side*.209,1.46,0,.045,.068,.033,0x825031,david.body);box(side*.077,1.525,.19,.084,.022,.022,0x382823,david.body);}
- david.cloth.scale.y=.57;david.cloth.position.y=1.04;david.cloth.rotation.z=-.13;
- box(-.022,.84,-.287,.42,.043,.022,0xd7b369,david.body).rotation.z=-.13;
- for(const z of [-.295,.272])box(-.03,1.01,z,.066,.64,.027,0x794d32,david.body).rotation.z=-.53;
+ // A fitted shoulder wrap leaves the belt and bag visible from behind.
+ david.cloth.visible=false;
+ const wrap=orb(-.10,1.16,0,.245,.107,.25,0x237674,david.body);wrap.rotation.z=-.18;
+ orb(-.19,1.12,-.035,.16,.075,.185,0x305f59,david.body);
+ for(const z of [-.295,.272])box(-.03,1.01,z,.066,.64,.027,0x794d32,david.body).rotation.z=.53;
  orb(.245,.76,-.13,.134,.135,.095,0x90613d,david.body);box(.246,.788,-.212,.174,.092,.031,0xb48253,david.body);orb(.24,.774,-.235,.02,.021,.01,0xead09a,david.body);
  pole(0,1.24,0,.188,.075,0x26736c,david.body);
  const michal=person({tunic:0xa45c68,cape:0xf1cc91});michal.root.position.set(-.68,6.36,4.46);michal.root.rotation.y=2.85;
  orb(0,1.65,-.04,.25,.14,.23,0xc98b76,michal.body);box(0,1.37,-.19,.39,.55,.09,0xc98b76,michal.body);
- box(0,6.32,4.65,2.5,.15,.64,0xcab28b);box(0,6.97,4.98,2.45,2.1,.08,0x53483d);
+ box(0,6.32,4.65,2.5,.15,.64,0xcab28b);// A recessed, timber-framed window, open on the courtyard side.
+ box(-1.12,7.34,5.04,.17,2.03,.40,0x825d3c);box(1.12,7.34,5.04,.17,2.03,.40,0x825d3c);
+ box(0,8.31,5.05,2.45,.14,.44,0x815e3f);box(0,6.30,5.43,2.5,.19,1.65,0xb8966a);
+ box(0,7.36,6.19,2.55,2.08,.26,0x8b6e50);for(const x of [-1.2,1.2])box(x,7.35,5.60,.17,2.05,1.23,0x997955);
+ box(-.80,7.97,6.0,.16,.22,.13,0xf4bd74);michal.cloth.visible=false;
+
  const hounds=[0x936643,0x6c5748].map(coat=>{const root=new T.Group();scene.add(root);
  orb(0,.48,0,.21,.26,.46,coat,root);orb(0,.78,.37,.19,.21,.22,coat,root);orb(0,.72,.54,.13,.105,.19,coat,root);orb(0,.74,.7,.07,.055,.04,0x352d27,root);
  for(const j of [-1,1]){orb(j*.15,.89,.32,.075,.15,.08,coat,root);orb(j*.13,.82,.51,.028,.033,.03,0x211c19,root);}
@@ -156,7 +163,12 @@ export function createScene(canvas){
   scrolls.forEach((g,i)=>{g.position.y=psalms[i].y+.65+Math.sin(anim*2+i)*.07;g.rotation.y=anim*.65+i;});
   gateBars.visible=s.checkpoint<=1&&!s.read.includes('Psalm 3:3');
   const u=s.windowIntro??1;
-  if(u<1){const climb=Math.min(1,u/.38),lower=Math.max(0,(u-.38)/.62);david.root.position.set(.45+.55*climb,6.43+.3*Math.sin(climb*Math.PI)-1.43*lower,4.65-.55*climb-1.1*lower);david.root.rotation.y=Math.PI;animatePerson(david,0,anim,false,u>.32&&u<.93,true);}
+  if(u<1){const q=Math.min(1,Math.max(0,(u-.24)/.61)),climb=Math.min(1,q/.38),lower=Math.max(0,(q-.38)/.62);
+   david.root.position.set(.45+.55*climb,6.43+.3*Math.sin(climb*Math.PI)-1.43*lower,4.65-.55*climb-1.1*lower);
+   david.root.rotation.y=u<.24?-1.65:Math.PI;
+   animatePerson(david,0,anim,false,q>.30&&q<.92,q>0&&q<1);
+   if(u>.85){david.root.rotation.y=-.85;david.limbs[1].arm.rotation.z=2.45+.15*Math.sin(anim*6);}
+  }
   animatePerson(michal,0,anim);michal.limbs[0].arm.rotation.z=-2.55+.26*Math.sin(anim*6);michal.limbs[0].arm.rotation.x=-.32;
   animatePerson(jonathan,0,anim);jonathan.root.rotation.y=Math.atan2(p.x-JONATHAN.x,p.z-JONATHAN.z);
   patrols(s).forEach((g,i)=>{guards[i].root.position.set(g.x,g.y,g.z);guards[i].root.rotation.y=Math.atan2(g.dx,0);animatePerson(guards[i],2,anim+i);cones[i].position.set(g.x,1.52,g.z);cones[i].rotation.z=g.dx>0?0:Math.PI;cones[i].material.opacity=s.checkpoint===1&&!g.distracted?.3:0;});
@@ -169,7 +181,7 @@ export function createScene(canvas){
   let floor=street.top;for(const b of platforms){if(Math.abs(p.x-b.x)<=b.w/2&&Math.abs(p.z-b.z)<=b.d/2&&b.top<=p.y+.1)floor=b.top;}
   shadow.position.set(p.x,floor+.025,p.z);shadow.visible=p.y-floor<4;shadow.scale.setScalar(1+Math.max(0,p.y-floor)*.12);
   target.set(p.x,p.y+1.3,p.z);desired.set(p.x+Math.sin(yaw)*7.8,p.y+4.8,p.z+Math.cos(yaw)*7.8);
-  if(u<1){target.set(0,6.6,4);desired.set(4.4,7.8,-1.6);}
+  if(u<1){target.set(.05,7.42-.65*u,4.12);desired.set(1.05+u*.65,7.8-.28*u,-.55-u*1.1);}
   // Check the near plane as well as the centre line. Never interpolate through masonry.
   function room(v){const dir=v.clone().sub(target),len=dir.length();if(len<.01)return len;dir.normalize();const side=new T.Vector3(-dir.z,0,dir.x).normalize();let free=len;
    for(const offset of [0,-.19,.19]){ray.set(target.clone().addScaledVector(side,offset),dir);const hit=ray.intersectObjects(solidMeshes,false).find(h=>h.distance<len);if(hit)free=Math.min(free,Math.max(.02,hit.distance-.23));}return free;}
