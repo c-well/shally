@@ -1,6 +1,6 @@
-import {createState,tick,restart,STEP} from './core.js';
-import {checkpoints,JONATHAN,VERSION} from './world.js';
-import {createScene} from './scene.js';
+import {createState,tick,restart,STEP} from './core.js?v=roll-psalms';
+import {checkpoints,JONATHAN,VERSION,nearbyPsalm,street} from './world.js?v=roll-psalms';
+import {createScene} from './scene.js?v=roll-psalms';
 const $=s=>document.querySelector(s),canvas=$('#world'),menu=$('#menu'),primary=$('#menu-primary'),secondary=$('#menu-secondary');
 let saved=0;try{const v=JSON.parse(localStorage.getItem('david-escape-checkpoint')||'null');if(v?.version===VERSION&&Number.isInteger(v.checkpoint))saved=Math.max(0,Math.min(2,v.checkpoint));}catch{}
 let s=createState(saved),scene,mode='intro',last=0,accumulator=0,pendingTalk=false,crouch=false,rewindBurst=0,primaryAction,secondaryAction;
@@ -17,12 +17,12 @@ function report(status,dt=0,active=false,forceFinish=false){
 }
 function startTracking(){if(trackedChapter===null){trackedChapter=s.checkpoint;tracker?.begin(s.checkpoint+1);}}
 function endTracking(complete=false){if(trackedChapter!==null){report(complete?'complete':'left',0,false,complete);tracker?.end();trackedChapter=null;}}
-function play(){menu.close();mode='playing';clearInput();startTracking();canvas.focus({preventScroll:true});scene?.recenter();}
+function play(){if(mode==='intro'&&s.checkpoint===0)s.windowIntro=0;menu.close();mode='playing';clearInput();startTracking();canvas.focus({preventScroll:true});scene?.recenter();}
 function dialog(title,copy,button,action,{eyebrow='DAVID · A WAY THROUGH',second=null,note='Your checkpoint saves on this device.',controls=false}={}){
  clearInput();mode='menu';$('#menu-title').textContent=title;$('#menu-copy').textContent=copy;$('#menu-eyebrow').textContent=eyebrow;$('#menu-note').textContent=note;$('#quick-controls').hidden=!controls;primary.textContent=button;primary.disabled=false;primaryAction=action;secondary.hidden=!second;if(second){secondary.textContent=second.label;secondaryAction=second.action;}
  if(!menu.open)menu.showModal();primary.focus();
 }
-function resetAll(){crouch=false;$('#crouch-touch').setAttribute('aria-pressed','false');endTracking();s=createState();storyRead=false;save();scene.recenter();play();updateHUD();}
+function resetAll(){crouch=false;$('#crouch-touch').setAttribute('aria-pressed','false');endTracking();s=createState();s.windowIntro=0;storyRead=false;save();scene.recenter();play();updateHUD();}
 function pause(){if(mode!=='playing')return;report('paused');dialog('Take a breath.', 'David is safe while the adventure is paused.', 'Keep going',play,{controls:true,second:{label:'Restart at this checkpoint',action:()=>{endTracking();restart(s);play();}}});}
 function story(){if(mode==='playing')report('reading');const c=checkpoints[s.checkpoint];storyRead=true;dialog(c.title,c.story,'Back to adventure',play,{eyebrow:c.ref,note:'The story spans separate events in 1 Samuel 19–20. The rooftop route, guards’ patrols and rewind are imagined gameplay.'});}
 function failure(){report('retry');const canRewind=s.history.length>20;dialog(s.failure==='caught'?'They spotted David.':'A second chance.',s.failure==='caught'?'Break their line of sight. Walls and crates can hide you.':'Hold jump a little longer. David will catch a ledge if he can reach it.',canRewind?'Rewind and try again':'Return to checkpoint',()=>{if(canRewind){menu.close();mode='playing';rewindBurst=Math.min(2.4,s.history.length*STEP-.02);clearInput();}else{endTracking();restart(s);play();}},{second:canRewind?{label:'Return to checkpoint',action:()=>{endTracking();restart(s);play();}}:null,note:'Rewind is a retry tool, not a power in the Bible story.'});}
@@ -55,6 +55,8 @@ function controls(){
  const yaw=scene.yaw();return {x:dx*Math.cos(yaw)-forward*Math.sin(yaw),z:-dx*Math.sin(yaw)-forward*Math.cos(yaw),jump,climb:pendingTalk,crouch:duck,rewind,interact:pendingTalk};
 }
 function step(){const input=controls();if(mode!=='playing')return;
+ if(s.windowIntro!=null&&s.windowIntro<1){s.windowIntro=input.jump?1:Math.min(1,s.windowIntro+STEP/3.1);pendingTalk=false;return;}
+ const page=nearbyPsalm(s.p);if(input.interact&&page&&!input.rewind){pendingTalk=false;storyRead=true;dialog(page.ref,page.verse,'Back to the rooftops',play,{eyebrow:'ROOFTOP PSALM · KJV',note:'A verse to carry with you on the way.'});return;}
  const before=s.checkpoint;tick(s,input);pendingTalk=false;if(rewindBurst>0)rewindBurst=Math.max(0,rewindBurst-STEP);
  document.body.classList.toggle('rewinding',s.rewinding);
  if(s.events.includes('jump')||s.events.includes('climb'))GameAudio.play('tap');
@@ -65,9 +67,9 @@ function step(){const input=controls();if(mode!=='playing')return;
 }
 function drawHUD(){
  $('#rewind-time').value=s.history.length*STEP;$('#alert').value=s.alarm;$('#sight').hidden=s.alarm<.03;
- const near=s.checkpoint===2&&Math.hypot(s.p.x-JONATHAN.x,s.p.z-JONATHAN.z)<2.6;$('#talk-touch').hidden=!near;
+ const near=s.checkpoint===2&&Math.hypot(s.p.x-JONATHAN.x,s.p.z-JONATHAN.z)<2.6;const page=nearbyPsalm(s.p),btn=$('#talk-touch');btn.hidden=!near&&!page;if(btn.dataset.kind!==(page?'read':'talk')){btn.dataset.kind=page?'read':'talk';btn.innerHTML=page?'Read<small>PSALM</small>':'Talk<small>JONATHAN</small>'; }
  if(mode!=='playing'){announce('');return;}
- if(s.rewinding)announce('Rewinding · release when you are safe');else if(s.p.hang)announce('Ledge caught! Press jump to climb up.');else if(near)announce('Jonathan is here. Press E or tap Talk.');
+ if(s.rewinding)announce('Rewinding · release when you are safe');else if(s.windowIntro<1)announce('Michal helps David through the window · 1 Samuel 19:12');else if(s.search)announce('Spotted! Get behind cover and stay hidden until the guards give up.');else if(s.p.roll>0)announce('Safe landing!');else if(page)announce('Psalm scroll · E / X or tap Read');else if(s.p.y<=street.top+.1)announce('Walk up to a rooftop wall and press jump to climb back up.');else if(s.p.hang)announce('Ledge caught! Press jump to climb up.');else if(near)announce('Jonathan is here. Press E or tap Talk.');
  else if(s.checkpoint===0&&s.p.z>-4)announce('Move toward the lantern. Hold jump across the first gap.');
  else if(s.checkpoint===0&&s.p.z<-11&&s.p.z>-16)announce('Jump toward the high ledge. David can catch the edge.');
  else if(s.checkpoint===1&&s.p.z>-50)announce('C / crouch hides you behind low cover.');

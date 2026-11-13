@@ -1,5 +1,5 @@
 import * as T from '/kids-assets/vendor/three-0.180.0/three.module.min.js';
-import {platforms,obstacles,guardPositions,JONATHAN} from './world.js';
+import {platforms,obstacles,guardPositions,JONATHAN,street,psalms} from './world.js?v=roll-psalms';
 const color={sand:0xb9a17d,trim:0xd9c394,stone:0x8b9282,grass:0x566e57,wall:0x9d8a6e,crate:0x65513b,rock:0x737d70};
 export function createScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -17,7 +17,7 @@ export function createScene(canvas){
  function orb(x,y,z,sx,sy,sz,c,parent=scene){const m=new T.Mesh(sphere,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
  function pole(x,y,z,r,h,c,parent=scene){const m=new T.Mesh(cylinder,mat(c));m.position.set(x,y,z);m.scale.set(r,h,r);parent.add(m);return m;}
  function rng(n){return Math.abs(Math.sin(n*173.17+21.5)*43758.5453)%1;}
- for(const p of [...platforms,...obstacles]){
+ for(const p of [street,...platforms,...obstacles]){
   const h=p.top-p.bottom,c=color[p.kind]||color.sand;
   const structure=box(p.x,p.bottom+h/2,p.z,p.w,h,p.d,c,scene,true);if(['roof','wall','stone'].includes(p.kind))structure.material=mat(c,{map:masonry});
   if(p.kind==='roof'){
@@ -77,7 +77,11 @@ export function createScene(canvas){
   if(guard){pole(.42,.95,0,.025,1.9,0x705b43,root);const spear=new T.Mesh(new T.ConeGeometry(.075,.22,4),mat(0x9ca7a1));spear.position.set(.42,1.98,0);root.add(spear);}
   return {root,body,limbs,cloth};
  }
+ const scrolls=psalms.map(v=>{const g=new T.Group();scene.add(g);g.position.set(v.x,v.y+.65,v.z);box(0,0,0,.52,.38,.045,0xffdc92,g);for(const y of [-.19,.19])pole(0,y,0,.065,.58,0xdcac66,g).rotation.z=Math.PI/2;for(const y of [-.08,0,.08])box(0,y,.026,.32,.014,.008,0x916f40,g);return g;});
  const david=person(),jonathan=person({tunic:0x8fa3a1,cape:0xb49150});jonathan.root.position.set(JONATHAN.x,JONATHAN.y,JONATHAN.z);jonathan.root.rotation.y=.1;
+ const michal=person({tunic:0xa45c68,cape:0xf1cc91});michal.root.position.set(-.68,6.36,4.46);michal.root.rotation.y=2.85;
+ orb(0,1.65,-.04,.25,.14,.23,0xc98b76,michal.body);box(0,1.37,-.19,.39,.55,.09,0xc98b76,michal.body);
+ box(0,6.32,4.65,2.5,.15,.64,0xcab28b);box(0,6.97,4.98,2.45,2.1,.08,0x53483d);
  const guards=[person({tunic:0x596067,cape:0x7c6354,guard:true}),person({tunic:0x596067,cape:0x7c6354,guard:true})];
  const coneGeo=new T.CircleGeometry(7.4,24,-.98,1.96);coneGeo.rotateX(-Math.PI/2);
  const cones=guards.map(()=>{const m=new T.Mesh(coneGeo,new T.MeshBasicMaterial({color:0xeac681,transparent:true,opacity:.12,depthWrite:false,side:T.DoubleSide}));scene.add(m);return m;});
@@ -95,17 +99,23 @@ export function createScene(canvas){
  function render(s,dt){
   anim+=dt;const p=s.p;david.root.position.set(p.x,p.y,p.z);let delta=p.face-david.root.rotation.y;delta=Math.atan2(Math.sin(delta),Math.cos(delta));david.root.rotation.y+=delta*Math.min(1,dt*14);
   animatePerson(david,Math.hypot(p.vx,p.vz),anim,p.crouch,!!p.hang||!!p.climb,!p.ground&&!p.hang&&!p.climb);
+  if(p.roll>0){const u=1-p.roll/.65,a=u*Math.PI*2;david.body.rotation.x=a;david.body.position.y=.85*(1-Math.cos(a));david.body.position.z=-.85*Math.sin(a);for(const l of david.limbs){l.leg.rotation.x=-.9*Math.sin(Math.PI*u);l.arm.rotation.x=-1.3*Math.sin(Math.PI*u);}}else david.body.position.z=0;
+  scrolls.forEach((g,i)=>{g.position.y=psalms[i].y+.65+Math.sin(anim*2+i)*.07;g.rotation.y=anim*.65+i;});
+  const u=s.windowIntro??1;
+  if(u<1){const climb=Math.min(1,u/.38),lower=Math.max(0,(u-.38)/.62);david.root.position.set(.45+.55*climb,6.43+.3*Math.sin(climb*Math.PI)-1.43*lower,4.65-.55*climb-1.1*lower);david.root.rotation.y=Math.PI;animatePerson(david,0,anim,false,u>.32&&u<.93,true);}
+  michal.limbs[0].arm.rotation.z=-2.55+.26*Math.sin(anim*6);michal.limbs[0].arm.rotation.x=-.32;
   animatePerson(jonathan,0,anim);jonathan.root.rotation.y=Math.atan2(p.x-JONATHAN.x,p.z-JONATHAN.z);
   guardPositions(s.time).forEach((g,i)=>{guards[i].root.position.set(g.x,g.y,g.z);guards[i].root.rotation.y=Math.atan2(g.dx,0);animatePerson(guards[i],2,anim+i);cones[i].position.set(g.x,1.52,g.z);cones[i].rotation.z=g.dx>0?0:Math.PI;cones[i].material.opacity=s.checkpoint===1?.3:0;});
   if(s.events.includes('land')||s.events.includes('jump'))puff(p);
   for(const q of dust){q.life=Math.max(0,q.life-dt);q.mesh.material.opacity=q.life*.55;q.mesh.position.x+=q.vx*dt;q.mesh.position.z+=q.vz*dt;q.mesh.position.y+=dt*.3;}
-  let floor=1.5;for(const b of platforms){if(Math.abs(p.x-b.x)<=b.w/2&&Math.abs(p.z-b.z)<=b.d/2&&b.top<=p.y+.1)floor=b.top;}
+  let floor=street.top;for(const b of platforms){if(Math.abs(p.x-b.x)<=b.w/2&&Math.abs(p.z-b.z)<=b.d/2&&b.top<=p.y+.1)floor=b.top;}
   shadow.position.set(p.x,floor+.025,p.z);shadow.visible=p.y-floor<4;shadow.scale.setScalar(1+Math.max(0,p.y-floor)*.12);
   target.set(p.x,p.y+1.3,p.z);desired.set(p.x+Math.sin(yaw)*7.8,p.y+4.8,p.z+Math.cos(yaw)*7.8);
+  if(u<1){target.set(0,6.6,4);desired.set(4.4,7.8,-1.6);}
   const direction=desired.clone().sub(target),length=direction.length();ray.set(target,direction.normalize());const hit=ray.intersectObjects(solidMeshes,false).find(h=>h.distance>.3&&h.distance<length);
   if(hit)desired.copy(target).addScaledVector(direction,Math.max(1.25,hit.distance-.3));
   if(!cameraReady||camera.position.distanceTo(desired)>18){camera.position.copy(desired);cameraReady=true;}else camera.position.lerp(desired,1-Math.exp(-dt*8));
-  camera.lookAt(p.x,p.y+1.1,p.z-1.6);sun.position.set(p.x-14,p.y+28,p.z+12);sun.target.position.set(p.x,p.y,p.z-8);
+  if(u<1)camera.lookAt(0,6.8,4);else camera.lookAt(p.x,p.y+1.1,p.z-1.6);sun.position.set(p.x-14,p.y+28,p.z+12);sun.target.position.set(p.x,p.y,p.z-8);
   lanterns.forEach((l,i)=>l.material.emissiveIntensity=1.4+Math.sin(anim*4+i)*.15);
   renderer.render(scene,camera);
  }

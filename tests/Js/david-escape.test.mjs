@@ -20,9 +20,9 @@ test('authored rooftop jumps and high ledge are reachable with normal controls',
  walk(s,1.2,-28);rest(s);walk(s,0,-34,{jump:true});
  assert.equal(s.checkpoint,1);assert.equal(s.failure,null);assert.ok(s.p.ground);
 });
-test('rewind restores position and patrol clock, clears a fall, and has a bounded buffer',()=>{
+test('rewind restores position and patrol clock, undoes a safe fall, and has a bounded buffer',()=>{
  const s=createState();for(let i=0;i<400;i++)tick(s,{});assert.equal(s.history.length,300);
- for(let i=0;i<100&&!s.failure;i++)tick(s,{x:1});assert.equal(s.failure,'fall');
+ for(let i=0;i<100&&!s.failure;i++)tick(s,{x:1});assert.equal(s.failure,null);
  for(let i=0;i<100;i++)tick(s,{rewind:true});assert.equal(s.failure,null);assert.ok(s.p.x<3);assert.ok(s.p.y>=5);
 });
 test('guards respect sight direction, low cover and crouching',()=>{
@@ -42,4 +42,18 @@ test('checkpoint reset is safe; courtyard route can be crossed using crouch and 
 test('idle and jump release do not create an endless climb or autojump',()=>{
  const s=createState();tick(s,{jump:true});const up=s.p.vy;tick(s,{jump:false});assert.ok(s.p.vy<up);
  for(let i=0;i<100;i++)tick(s,{});assert.equal(s.p.y,5);assert.equal(s.p.ground,true);
+});
+
+test('roof drop rolls on the lane, stands and climbs back without a restart',()=>{
+ const s=createState();let rolled=false;for(let i=0;i<190;i++){tick(s,{x:s.p.x<4?1:0});rolled ||= s.events.includes('roll');}
+ assert.ok(rolled);assert.equal(s.failure,null);assert.ok(s.p.ground);assert.equal(s.p.roll,0);assert.equal(s.p.y,-2.8);
+ for(let i=0;i<40;i++)tick(s,{x:-1});tick(s,{jump:true});for(let i=0;i<90;i++)tick(s,{});assert.ok(s.p.ground);assert.equal(s.p.y,5);
+});
+test('psalms can be read on each roof but not from the lane underneath',async()=>{
+ const {psalms,nearbyPsalm}=await import('../../resources/kids-assets/david-escape/world.js');for(const v of psalms){assert.equal(nearbyPsalm({...v,ground:true})?.ref,v.ref);assert.ok(!nearbyPsalm({...v,y:-2.8,ground:true}));}
+});
+
+test('a spotted David stays playable and can lose the guards behind cover',()=>{
+ const s=createState(1);s.time=0;Object.assign(s.p,{x:3,z:-54,y:1.5});s.alarm=.999;tick(s,{});assert.equal(s.search,true);assert.equal(s.failure,null);assert.ok(s.events.includes('spotted'));
+ Object.assign(s.p,{x:0,z:-48,y:1.5});for(let i=0;i<170;i++)tick(s,{crouch:true});assert.equal(s.search,false);assert.equal(s.alarm,0);assert.equal(s.checkpoint,1);assert.equal(s.failure,null);
 });

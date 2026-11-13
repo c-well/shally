@@ -36,3 +36,11 @@ export function guardPositions(time) {
  });
 }
 export const bounds = b => ({minX:b.x-b.w/2,maxX:b.x+b.w/2,minZ:b.z-b.d/2,maxZ:b.z+b.d/2});
+
+export const street={id:'roof-lane',x:0,z:-15,w:22,d:50,top:-2.8,bottom:-3.25,kind:'sand'};
+export const psalms=[
+ {x:1.4,y:5,z:-2,ref:'Psalm 23:1',verse:'The LORD is my shepherd; I shall not want.'},
+ {x:3.2,y:6.8,z:-17,ref:'Psalm 56:3',verse:'What time I am afraid, I will trust in thee.'},
+ {x:2.8,y:6.8,z:-26.8,ref:'Psalm 4:8',verse:'I will both lay me down in peace, and sleep: for thou, LORD, only makest me dwell in safety.'}
+];
+export function nearbyPsalm(p){return p.ground?psalms.find(v=>Math.abs(v.y-p.y)<.2&&Math.hypot(p.x-v.x,p.z-v.z)<1.4):null;}

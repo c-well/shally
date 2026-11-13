@@ -1,13 +1,13 @@
-import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds} from './world.js';
+import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street} from './world.js?v=roll-psalms';
 export const STEP=1/60;
 const R=.28, HEIGHT=1.65, GRAVITY=21, JUMP=8.7;
-const colliders=[...platforms,...obstacles];
+const colliders=[...platforms,...obstacles,street];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const copy=p=>({...p,hang:p.hang?{...p.hang}:null,climb:p.climb?{...p.climb}:null});
 export function createState(checkpoint=0){
  const c=checkpoints[clamp(Number.isInteger(checkpoint)?checkpoint:0,0,2)];
- return {p:{x:c.x,y:c.y,z:c.z,vx:0,vy:0,vz:0,face:Math.PI,climb:null,ground:true,coyote:.12,jumpBuffer:0,hang:null,crouch:false},
- time:0,checkpoint:c.id,alarm:0,history:[],failure:null,completed:false,rewinding:false,events:[],jumpWas:false,climbWas:false,stumbles:0};
+ return {p:{x:c.x,y:c.y,z:c.z,vx:0,vy:0,vz:0,face:Math.PI,climb:null,ground:true,roll:0,coyote:.12,jumpBuffer:0,hang:null,crouch:false},
+ search:false,time:0,checkpoint:c.id,alarm:0,history:[],failure:null,completed:false,rewinding:false,events:[],jumpWas:false,climbWas:false,stumbles:0};
 }
 export function restart(s){const n=createState(s.checkpoint);n.stumbles=s.stumbles;Object.assign(s,n);}
 function horizontalOverlap(p,b,pad=R){const q=bounds(b);return p.x+pad>q.minX&&p.x-pad<q.maxX&&p.z+pad>q.minZ&&p.z-pad<q.maxZ;}
@@ -46,13 +46,18 @@ export function visibleToGuard(p,g){
 export function tick(s,input={},dt=STEP){
  const a={x:0,z:0,jump:false,climb:false,crouch:false,rewind:false,interact:false,...input};dt=clamp(dt,0,STEP);s.events=[];
  if(a.rewind&&s.history.length>1&&!s.completed){
-  const snap=s.history.pop();Object.assign(s,{p:copy(snap.p),time:snap.time,alarm:snap.alarm,failure:null,rewinding:true});s.jumpWas=!!a.jump;s.climbWas=!!a.climb;return;
+  const snap=s.history.pop();Object.assign(s,{p:copy(snap.p),time:snap.time,alarm:snap.alarm,search:!!snap.search,failure:null,rewinding:true});s.jumpWas=!!a.jump;s.climbWas=!!a.climb;return;
  }
  s.rewinding=false;if(s.failure||s.completed)return;
- s.history.push({p:copy(s.p),time:s.time,alarm:s.alarm});if(s.history.length>300)s.history.shift();
+ s.history.push({p:copy(s.p),time:s.time,alarm:s.alarm,search:s.search});if(s.history.length>300)s.history.shift();
  s.time+=dt;const p=s.p;
  const jumpPressed=a.jump&&!s.jumpWas,climbPressed=a.climb&&!s.climbWas;s.jumpWas=!!a.jump;s.climbWas=!!a.climb;
- if(p.climb){const c=p.climb;c.t=Math.min(1,c.t+dt/.32);const u=c.t*c.t*(3-2*c.t);p.x=c.x+(c.tx-c.x)*u;p.y=c.y+(c.ty-c.y)*u;p.z=c.z+(c.tz-c.z)*u;if(c.t===1){p.climb=null;p.ground=true;p.coyote=.12;}return;}
+ if(p.roll>0){p.roll=Math.max(0,p.roll-dt);moveAxis(p,'x',Math.sin(p.face)*1.25*dt);moveAxis(p,'z',Math.cos(p.face)*1.25*dt);return;}
+ if(p.ground&&Math.abs(p.y-street.top)<.01&&(jumpPressed||climbPressed)){
+  const roofs=platforms.filter(b=>b.kind==='roof').map(b=>{const q=bounds(b),x=clamp(p.x,q.minX+.5,q.maxX-.5),z=clamp(p.z,q.minZ+.5,q.maxZ-.5);return {x,z,y:b.top,d:Math.hypot(x-p.x,z-p.z)};}).sort((a,b)=>a.d-b.d);
+  const h=roofs[0];if(h.d<2){p.climb={x:p.x,y:p.y,z:p.z,tx:h.x,ty:h.y,tz:h.z,t:0,duration:1.15};p.ground=false;s.events.push('climb');return;}
+ }
+ if(p.climb){const c=p.climb;c.t=Math.min(1,c.t+dt/(c.duration||.32));const u=c.t*c.t*(3-2*c.t);p.x=c.x+(c.tx-c.x)*u;p.y=c.y+(c.ty-c.y)*u;p.z=c.z+(c.tz-c.z)*u;if(c.t===1){p.climb=null;p.ground=true;p.coyote=.12;}return;}
  if(p.hang){if(jumpPressed||climbPressed){const h=p.hang;p.climb={x:p.x,y:p.y,z:p.z,tx:h.x,ty:h.y,tz:h.z,t:0};p.hang=null;p.ground=false;s.events.push('climb');}else if(a.crouch){p.hang=null;p.vy=-2;p.y-=.15;}return;}
  p.crouch=!!a.crouch&&p.ground;
  if(jumpPressed)p.jumpBuffer=.15;else p.jumpBuffer=Math.max(0,p.jumpBuffer-dt);
@@ -64,17 +69,18 @@ export function tick(s,input={},dt=STEP){
  const smoothing=1-Math.exp(-dt*(p.ground?18:7));p.vx+=(tx-p.vx)*smoothing;p.vz+=(tz-p.vz)*smoothing;
  if(mag>.1)p.face=Math.atan2(a.x,a.z);
  moveAxis(p,'x',p.vx*dt);moveAxis(p,'z',p.vz*dt);
+ if(s.checkpoint===0&&p.y<4.9){p.x=clamp(p.x,-10,10);p.z=clamp(p.z,-39,9);}
  const oldY=p.y;p.vy-=GRAVITY*dt;p.y+=p.vy*dt;const wasGround=p.ground;p.ground=false;
  for(const b of colliders){if(!horizontalOverlap(p,b))continue;
-  if(p.vy<=0&&oldY>=b.top-.06&&p.y<=b.top){p.y=b.top;p.vy=0;p.ground=true;if(!wasGround)s.events.push('land');}
+  if(p.vy<=0&&oldY>=b.top-.06&&p.y<=b.top){if(!wasGround&&(b===street||b.kind==='roof')&&p.vy < -10){p.roll=.65;p.crouch=false;s.events.push('roll');}p.y=b.top;p.vy=0;p.ground=true;if(!wasGround)s.events.push('land');}
   else if(p.vy>0&&oldY+HEIGHT<=b.bottom&&p.y+HEIGHT>b.bottom){p.y=b.bottom-HEIGHT;p.vy=0;}
  }
  catchLedge(s,a);
  if(p.y<-4){s.failure='fall';s.stumbles++;s.events.push('fall');return;}
  const seen=s.checkpoint===1&&guardPositions(s.time).some(g=>visibleToGuard(p,g));
- s.alarm=clamp(s.alarm+(seen?dt*1.05:-dt*1.9),0,1);
- if(s.alarm>=1){s.failure='caught';s.stumbles++;s.events.push('caught');return;}
+ s.alarm=clamp(s.alarm+(seen?dt*1.05:-dt*(s.search?.42:1.9)),0,1);
+ if(!s.search&&s.alarm>=1){s.search=true;s.events.push('spotted');}else if(s.search&&s.alarm===0){s.search=false;s.events.push('escaped');}
  if(p.ground&&s.checkpoint===0&&p.z<=-33&&p.z>=-37&&Math.abs(p.x)<4){s.checkpoint=1;s.history=[];s.alarm=0;s.events.push('checkpoint');}
- if(p.ground&&s.checkpoint===1&&p.z<=-77){s.checkpoint=2;s.history=[];s.alarm=0;s.events.push('checkpoint');}
+ if(p.ground&&s.checkpoint===1&&!s.search&&p.z<=-77){s.checkpoint=2;s.history=[];s.alarm=0;s.events.push('checkpoint');}
  if(s.checkpoint===2&&a.interact&&Math.hypot(p.x-JONATHAN.x,p.z-JONATHAN.z)<2.6){s.completed=true;s.events.push('complete');}
 }
