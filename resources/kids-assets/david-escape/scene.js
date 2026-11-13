@@ -1,5 +1,5 @@
 import * as T from '/kids-assets/vendor/three-0.180.0/three.module.min.js';
-import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,patrols,stepJoint} from './world.js?v=hound-light';
+import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,patrols,stepJoint} from './world.js?v=shield-path';
 const color={sand:0xb9a17d,trim:0xd9c394,stone:0x8b9282,grass:0x566e57,wall:0x9d8a6e,crate:0x65513b,rock:0x737d70};
 export function createScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -100,6 +100,7 @@ export function createScene(canvas){
  for(const j of [-1,1])for(const k of [-1,1]){const pivot=new T.Group();pivot.position.set(j*.125,.44,k*.25);root.add(pivot);orb(0,-.17,0,.065,.19,.075,coat,pivot);orb(0,-.355,.04,.07,.06,.1,coat,pivot);legs.push(pivot);}
  const collar=pole(0,.65,.31,.17,.075,0x55b9ca,root);return {root,tail,legs,collar};});
  const blessing=new T.Sprite(new T.SpriteMaterial({map:glowTexture,color:0x90ceff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));scene.add(blessing);
+ const gateBars=new T.Group();scene.add(gateBars);gateBars.position.set(0,1.5,-75);for(let i=-2;i<=2;i++)box(i*.75,1.3,0,.12,2.6,.12,0x9a7860,gateBars);box(0,1.05,0,3.5,.15,.18,0xc2a17d,gateBars);
  const guards=[person({tunic:0x596067,cape:0x7c6354,guard:true}),person({tunic:0x596067,cape:0x7c6354,guard:true})];
  const coneGeo=new T.CircleGeometry(7.4,24,-.98,1.96);coneGeo.rotateX(-Math.PI/2);
  const cones=guards.map(()=>{const m=new T.Mesh(coneGeo,new T.MeshBasicMaterial({color:0xeac681,transparent:true,opacity:.12,depthWrite:false,side:T.DoubleSide}));scene.add(m);return m;});
@@ -142,6 +143,7 @@ export function createScene(canvas){
   animatePerson(david,Math.hypot(p.vx,p.vz),anim,p.crouch,!!p.hang||!!p.climb,!p.ground&&!p.hang&&!p.climb);
   if(p.roll>0){const u=1-p.roll/.65,a=u*Math.PI*2;david.body.rotation.x=a;david.body.position.y=.85*(1-Math.cos(a));david.body.position.z=-.85*Math.sin(a);for(const l of david.limbs){l.leg.rotation.x=-.9*Math.sin(Math.PI*u);l.arm.rotation.x=-1.3*Math.sin(Math.PI*u);}}else david.body.position.z=0;
   scrolls.forEach((g,i)=>{g.position.y=psalms[i].y+.65+Math.sin(anim*2+i)*.07;g.rotation.y=anim*.65+i;});
+  gateBars.visible=s.checkpoint<=1&&!s.read.includes('Psalm 3:3');
   const u=s.windowIntro??1;
   if(u<1){const climb=Math.min(1,u/.38),lower=Math.max(0,(u-.38)/.62);david.root.position.set(.45+.55*climb,6.43+.3*Math.sin(climb*Math.PI)-1.43*lower,4.65-.55*climb-1.1*lower);david.root.rotation.y=Math.PI;animatePerson(david,0,anim,false,u>.32&&u<.93,true);}
   animatePerson(michal,0,anim);michal.limbs[0].arm.rotation.z=-2.55+.26*Math.sin(anim*6);michal.limbs[0].arm.rotation.x=-.32;
@@ -157,10 +159,20 @@ export function createScene(canvas){
   shadow.position.set(p.x,floor+.025,p.z);shadow.visible=p.y-floor<4;shadow.scale.setScalar(1+Math.max(0,p.y-floor)*.12);
   target.set(p.x,p.y+1.3,p.z);desired.set(p.x+Math.sin(yaw)*7.8,p.y+4.8,p.z+Math.cos(yaw)*7.8);
   if(u<1){target.set(0,6.6,4);desired.set(4.4,7.8,-1.6);}
-  const direction=desired.clone().sub(target),length=direction.length();ray.set(target,direction.normalize());const hit=ray.intersectObjects(solidMeshes,false).find(h=>h.distance>.3&&h.distance<length);
-  if(hit)desired.copy(target).addScaledVector(direction,Math.max(1.25,hit.distance-.3));
-  if(!cameraReady||camera.position.distanceTo(desired)>18){camera.position.copy(desired);cameraReady=true;}else camera.position.lerp(desired,1-Math.exp(-dt*8));
-  if(u<1)camera.lookAt(0,6.8,4);else camera.lookAt(p.x,p.y+1.1,p.z-1.6);sun.position.set(p.x-14,p.y+28,p.z+12);sun.target.position.set(p.x,p.y,p.z-8);
+  // Check the near plane as well as the centre line. Never interpolate through masonry.
+  function room(v){const dir=v.clone().sub(target),len=dir.length();if(len<.01)return len;dir.normalize();const side=new T.Vector3(-dir.z,0,dir.x).normalize();let free=len;
+   for(const offset of [0,-.19,.19]){ray.set(target.clone().addScaledVector(side,offset),dir);const hit=ray.intersectObjects(solidMeshes,false).find(h=>h.distance<len);if(hit)free=Math.min(free,Math.max(.02,hit.distance-.23));}return free;}
+  // When David faces a wall, frame him along its face instead of staring into the bricks.
+  if(u>=1){const facing=new T.Vector3(Math.sin(p.face),0,Math.cos(p.face));ray.set(target,facing);
+   const front=ray.intersectObjects(solidMeshes,false).find(h=>h.distance<.85);
+   if(front){const side=new T.Vector3(-facing.z,0,facing.x),best=desired.clone();let score=-Infinity;for(const sign of [-1,1]){const v=target.clone().addScaledVector(facing,-2.2).addScaledVector(side,sign*4.6);v.y+=2.3;const rating=room(v)-.07*v.distanceTo(camera.position);if(rating>score){best.copy(v);score=rating;}}desired.copy(best);}
+  }
+  let free=room(desired);
+  if(u>=1&&free<3.5){let score=free;for(const angle of [1.15,-1.15,2.2,-2.2,Math.PI]){const v=new T.Vector3(p.x+Math.sin(yaw+angle)*6,p.y+4.1,p.z+Math.cos(yaw+angle)*6),r=room(v),value=r-.22*Math.abs(angle);if(value>score+.12){score=value;desired.copy(v);free=r;}}}
+  desired.sub(target).setLength(free).add(target);
+  if(!cameraReady||camera.position.distanceTo(desired)>18||room(camera.position)+.06<camera.position.distanceTo(target)){camera.position.copy(desired);cameraReady=true;}else camera.position.lerp(desired,1-Math.exp(-dt*8));
+  const clearance=room(camera.position);if(clearance<camera.position.distanceTo(target))camera.position.sub(target).setLength(clearance).add(target);
+  camera.lookAt(target);sun.position.set(p.x-14,p.y+28,p.z+12);sun.target.position.set(p.x,p.y,p.z-8);
 
   const n=nightAmount(s.time,s.checkpoint);skyDome.position.copy(camera.position);skyMat.uniforms.night.value=n;scene.fog.color.copy(duskFog).lerp(nightFog,n);hemi.intensity=2.5-.85*n;sun.color.copy(sunset).lerp(moonlight,n);sun.intensity=3.4-1.65*n;lanterns.forEach((lamp,i)=>lamp.material.emissiveIntensity=1.4+n*1.4+Math.sin(anim*4+i)*.15);
   renderer.render(scene,camera);

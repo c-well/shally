@@ -1,4 +1,4 @@
-import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street,makeDogs,patrols,updateDogs} from './world.js?v=hound-light';
+import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street,makeDogs,patrols,updateDogs} from './world.js?v=shield-path';
 export const STEP=1/60;
 const R=.28, HEIGHT=1.65, GRAVITY=21, JUMP=8.7;
 const colliders=[...platforms,...obstacles,street];
@@ -13,9 +13,9 @@ export function restart(s){const n=createState(s.checkpoint);n.read=[...s.read];
 function horizontalOverlap(p,b,pad=R){const q=bounds(b);return p.x+pad>q.minX&&p.x-pad<q.maxX&&p.z+pad>q.minZ&&p.z-pad<q.maxZ;}
 function moveAxis(p,axis,amount){
  p[axis]+=amount;const h=p.crouch?.95:HEIGHT;
- for(const b of colliders){if(p.y>=b.top-.035||p.y+h<=b.bottom+.02||!horizontalOverlap(p,b))continue;
-  const q=bounds(b);if(axis==='x'){if(amount>0)p.x=q.minX-R;else if(amount<0)p.x=q.maxX+R;p.vx=0;}
-  else {if(amount>0)p.z=q.minZ-R;else if(amount<0)p.z=q.maxZ+R;p.vz=0;}
+ for(const b of colliders){if(p.y>=b.top-.035||p.y+h<=b.bottom+.02||!horizontalOverlap(p,b,.39))continue;
+  const q=bounds(b);if(axis==='x'){if(amount>0)p.x=q.minX-.39;else if(amount<0)p.x=q.maxX+.39;p.vx=0;}
+  else {if(amount>0)p.z=q.minZ-.39;else if(amount<0)p.z=q.maxZ+.39;p.vz=0;}
  }
 }
 function catchLedge(s,input){
@@ -83,6 +83,7 @@ export function tick(s,input={},dt=STEP){
  s.alarm=clamp(s.alarm+(seen?dt*1.05:-dt*(s.search?.42:1.9)),0,1);
  if(!s.search&&s.alarm>=1){s.search=true;s.events.push('spotted');}else if(s.search&&s.alarm===0){s.search=false;s.events.push('escaped');}
  if(p.ground&&s.checkpoint===0&&p.z<=-33&&p.z>=-37&&Math.abs(p.x)<4){s.checkpoint=1;s.history=[];s.alarm=0;s.events.push('checkpoint');}
+ if(s.checkpoint===1&&p.z<=-75&&!s.read.includes('Psalm 3:3')){p.z=-75;p.vz=Math.max(0,p.vz);}
  if(p.ground&&s.checkpoint===1&&!s.search&&p.z<=-77){s.checkpoint=2;s.history=[];s.alarm=0;s.events.push('checkpoint');}
- if(s.checkpoint===2&&a.interact&&Math.hypot(p.x-JONATHAN.x,p.z-JONATHAN.z)<2.6){s.completed=true;s.events.push('complete');}
+ if(s.checkpoint===2&&s.read.includes('Psalm 16:11')&&a.interact&&Math.hypot(p.x-JONATHAN.x,p.z-JONATHAN.z)<2.6){s.completed=true;s.events.push('complete');}
 }

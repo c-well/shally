@@ -35,9 +35,9 @@ test('guards respect sight direction, low cover and crouching',()=>{
  assert.equal(visibleToGuard({x:0,y:1.5,z:-48.5,crouch:false},front),true);
 });
 test('checkpoint reset is safe; courtyard route can be crossed using crouch and cover',()=>{
- const s=createState(1);walk(s,0,-47,{crouch:true,limit:650});walk(s,-7.5,-48,{crouch:true});walk(s,-7.5,-72,{crouch:true,limit:1000});walk(s,0,-78,{crouch:true,limit:600});
+ const s=createState(1);walk(s,0,-47,{crouch:true,limit:650});walk(s,-7.5,-48,{crouch:true});walk(s,-7.5,-72,{crouch:true,limit:1000});s.read.push("Psalm 3:3");walk(s,0,-78,{crouch:true,limit:600});
  assert.equal(s.checkpoint,2);restart(s);assert.equal(s.p.z,-78);assert.equal(s.alarm,0);
- walk(s,4,-108,{limit:700});tick(s,{interact:true});assert.equal(s.completed,true);
+ walk(s,4,-108,{limit:700});assert.ok(!s.completed);tick(s,{interact:true});assert.ok(!s.completed);s.read.push("Psalm 16:11");tick(s,{interact:true});assert.equal(s.completed,true);
 });
 test('idle and jump release do not create an endless climb or autojump',()=>{
  const s=createState();tick(s,{jump:true});const up=s.p.vy;tick(s,{jump:false});assert.ok(s.p.vy<up);
@@ -64,7 +64,7 @@ test('joint impulses settle and respect limits at phone and desktop frame rates'
 });
 
 test('scripture improves actual speed, does not stack twice, and survives checkpoint restart',async()=>{
- const {awardPsalm,psalms,nightAmount}=await import('../../resources/kids-assets/david-escape/world.js');const a=createState(),b=createState();for(const v of psalms){assert.ok(awardPsalm(b,v.ref));assert.equal(awardPsalm(b,v.ref),false);}restart(b);assert.equal(b.read.length,3);for(let i=0;i<14;i++){tick(a,{z:-1});tick(b,{z:-1});}assert.ok(b.p.vz<a.p.vz);assert.equal(nightAmount(0,0),0);assert.ok(nightAmount(0,2)>0.7);assert.equal(nightAmount(200,0),1);
+ const {awardPsalm,psalms,nightAmount}=await import('../../resources/kids-assets/david-escape/world.js');const a=createState(),b=createState();for(const v of psalms){assert.ok(awardPsalm(b,v.ref));assert.equal(awardPsalm(b,v.ref),false);}restart(b);assert.equal(b.read.length,5);for(let i=0;i<14;i++){tick(a,{z:-1});tick(b,{z:-1});}assert.ok(b.p.vz<a.p.vz);assert.equal(nightAmount(0,0),0);assert.ok(nightAmount(0,2)>0.7);assert.equal(nightAmount(200,0),1);
 });
 
 test('chasing dogs cannot catch moving David; a sustained stop can trigger a rewindable catch',()=>{
@@ -76,4 +76,13 @@ test('only a nearby dog joins in the light, never after it expires; friends rema
 });
 test('command draws a guard away for seven seconds; patrol and companion then resume',async()=>{
  const {patrols,canSend}=await import('../../resources/kids-assets/david-escape/world.js');const s=createState(1);Object.assign(s.p,{x:4,y:1.5,z:-53});assert.ok(!canSend(s));s.dogs[0].friend=true;s.dogs[1].friend=true;assert.ok(canSend(s));tick(s,{interact:true});const dog=s.dogs[0],id=dog.guard;assert.ok(id>=0);assert.ok(patrols(s)[id].distracted);for(let i=0;i<120;i++)tick(s,{});assert.ok(patrols(s)[id].x < -6);assert.equal(s.alarm,0);for(let i=0;i<310;i++)tick(s,{});assert.equal(dog.guard,-1);assert.ok(!patrols(s)[id].distracted);assert.ok(dog.friend);
+});
+
+test('both challenge scrolls can be reached by jumping from their approach; the shield unlocks the gate',async()=>{
+ const {nearbyPsalm}=await import('../../resources/kids-assets/david-escape/world.js');
+ for(const [cp,x,z,ref] of [[1,-5,-57,'Psalm 3:3'],[2,-3,-94,'Psalm 16:11']]){
+ const s=createState(cp);Object.assign(s.p,{x,y:1.5,z:z+2.2});s.dogs.forEach(d=>d.friend=true);
+ for(let i=0;i<90;i++)tick(s,{jump:i<40,z:i<29?-1:0});assert.equal(nearbyPsalm(s.p)?.ref,ref);
+ }
+ const s=createState(1);Object.assign(s.p,{x:0,y:1.5,z:-74});for(let i=0;i<90;i++)tick(s,{z:-1});assert.equal(s.checkpoint,1);assert.equal(s.p.z,-75);s.read.push('Psalm 3:3');for(let i=0;i<50;i++)tick(s,{z:-1});assert.equal(s.checkpoint,2);
 });

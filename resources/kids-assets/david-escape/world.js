@@ -14,19 +14,19 @@ export const platforms = [
 ];
 export const obstacles = [
  {id:'cover1',x:0,z:-50,w:3.2,d:1.5,top:2.85,bottom:1.5,kind:'crate'},
- {id:'cover2',x:-5,z:-57,w:2,d:2,top:3.5,bottom:1.5,kind:'crate'},
+ {id:'cover2',x:-5,z:-57,w:2,d:2,top:3.05,bottom:1.5,kind:'crate'},
  {id:'cover3',x:2,z:-62,w:3,d:2,top:3.9,bottom:1.5,kind:'stone'},
  {id:'cover4',x:-3,z:-69,w:3,d:1.5,top:2.85,bottom:1.5,kind:'crate'},
  {id:'west-wall',x:-9.4,z:-60,w:.8,d:30,top:6,bottom:1.5,kind:'wall'},
  {id:'east-wall',x:9.4,z:-60,w:.8,d:30,top:6,bottom:1.5,kind:'wall'},
  {id:'gate-left',x:-4.2,z:-74,w:4.4,d:1.3,top:5.5,bottom:1.5,kind:'wall'},
  {id:'gate-right',x:4.2,z:-74,w:4.4,d:1.3,top:5.5,bottom:1.5,kind:'wall'},
- {id:'field-stone',x:-3,z:-94,w:2.5,d:2.5,top:3.7,bottom:1.5,kind:'rock'},
+ {id:'field-stone',x:-3,z:-94,w:2.5,d:2.5,top:3.05,bottom:1.5,kind:'rock'},
 ];
 export const checkpoints = [
  {id:0,x:0,y:5,z:3,title:'Michal’s window',goal:'Cross the rooftops. Follow the lanterns.',ref:'1 Samuel 19:11–12',story:'Michal warned David and helped him escape through a window.'},
- {id:1,x:0,y:5,z:-34,title:'Beyond the rooftops',goal:'Stay out of the guards’ sight. Reach the gate.',ref:'1 Samuel 19:12',story:'David escaped Saul’s men. Use cover to pass this imagined courtyard.'},
- {id:2,x:0,y:1.5,z:-78,title:'Later, in the field',goal:'Find Jonathan near the olive tree.',ref:'1 Samuel 20:35–42',story:'Later, Jonathan’s arrow signal warned David that it was not safe to return. Their friendship held firm.'},
+ {id:1,x:0,y:5,z:-34,title:'Beyond the rooftops',goal:'Find the Shield scroll on the west crate. Then slip through the gate.',ref:'1 Samuel 19:12',story:'David escaped Saul’s men. Use cover to pass this imagined courtyard.'},
+ {id:2,x:0,y:1.5,z:-78,title:'Later, in the field',goal:'Leap onto the field stone for the Path scroll. Bring its message to Jonathan.',ref:'1 Samuel 20:35–42',story:'Later, Jonathan’s arrow signal warned David that it was not safe to return. Their friendship held firm.'},
 ];
 export const JONATHAN = {x:4,y:1.5,z:-109};
 export function guardPositions(time) {
@@ -39,6 +39,8 @@ export const bounds = b => ({minX:b.x-b.w/2,maxX:b.x+b.w/2,minZ:b.z-b.d/2,maxZ:b
 
 export const street={id:'roof-lane',x:0,z:-15,w:22,d:50,top:-2.8,bottom:-3.25,kind:'sand'};
 export const psalms=[
+ {x:-5,y:3.05,z:-57,ref:'Psalm 3:3',verse:'But thou, O LORD, art a shield for me; my glory, and the lifter up of mine head.'},
+ {x:-3,y:3.05,z:-94,ref:'Psalm 16:11',verse:'Thou wilt shew me the path of life: in thy presence is fulness of joy; at thy right hand there are pleasures for evermore.'},
  {x:1.4,y:5,z:-2,ref:'Psalm 23:1',verse:'The LORD is my shepherd; I shall not want.'},
  {x:3.2,y:6.8,z:-17,ref:'Psalm 56:3',verse:'What time I am afraid, I will trust in thee.'},
  {x:2.8,y:6.8,z:-26.8,ref:'Psalm 4:8',verse:'I will both lay me down in peace, and sleep: for thou, LORD, only makest me dwell in safety.'}
