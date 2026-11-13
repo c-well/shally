@@ -57,3 +57,8 @@ test('a spotted David stays playable and can lose the guards behind cover',()=>{
  const s=createState(1);s.time=0;Object.assign(s.p,{x:3,z:-54,y:1.5});s.alarm=.999;tick(s,{});assert.equal(s.search,true);assert.equal(s.failure,null);assert.ok(s.events.includes('spotted'));
  Object.assign(s.p,{x:0,z:-48,y:1.5});for(let i=0;i<170;i++)tick(s,{crouch:true});assert.equal(s.search,false);assert.equal(s.alarm,0);assert.equal(s.checkpoint,1);assert.equal(s.failure,null);
 });
+
+test('joint impulses settle and respect limits at phone and desktop frame rates',async()=>{
+ const {stepJoint}=await import('../../resources/kids-assets/david-escape/world.js');
+ for(const fps of [20,30,60,120]){const j={a:0,v:15};for(let k=0;k<3*fps;k++){stepJoint(j,.25,1/fps,0,1);assert.ok(j.a>=0&&j.a<=1);}assert.ok(Math.abs(j.a-.25)<.001);}
+});

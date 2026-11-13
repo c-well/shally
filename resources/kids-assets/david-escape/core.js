@@ -1,4 +1,4 @@
-import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street} from './world.js?v=roll-psalms';
+import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street} from './world.js?v=joint-motion';
 export const STEP=1/60;
 const R=.28, HEIGHT=1.65, GRAVITY=21, JUMP=8.7;
 const colliders=[...platforms,...obstacles,street];
@@ -72,7 +72,7 @@ export function tick(s,input={},dt=STEP){
  if(s.checkpoint===0&&p.y<4.9){p.x=clamp(p.x,-10,10);p.z=clamp(p.z,-39,9);}
  const oldY=p.y;p.vy-=GRAVITY*dt;p.y+=p.vy*dt;const wasGround=p.ground;p.ground=false;
  for(const b of colliders){if(!horizontalOverlap(p,b))continue;
-  if(p.vy<=0&&oldY>=b.top-.06&&p.y<=b.top){if(!wasGround&&(b===street||b.kind==='roof')&&p.vy < -10){p.roll=.65;p.crouch=false;s.events.push('roll');}p.y=b.top;p.vy=0;p.ground=true;if(!wasGround)s.events.push('land');}
+  if(p.vy<=0&&oldY>=b.top-.06&&p.y<=b.top){if(!wasGround&&p.vy < -10){p.roll=.65;p.crouch=false;s.events.push('roll');}p.y=b.top;p.vy=0;p.ground=true;if(!wasGround)s.events.push('land');}
   else if(p.vy>0&&oldY+HEIGHT<=b.bottom&&p.y+HEIGHT>b.bottom){p.y=b.bottom-HEIGHT;p.vy=0;}
  }
  catchLedge(s,a);

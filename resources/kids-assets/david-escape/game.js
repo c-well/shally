@@ -1,6 +1,6 @@
-import {createState,tick,restart,STEP} from './core.js?v=roll-psalms';
-import {checkpoints,JONATHAN,VERSION,nearbyPsalm,street} from './world.js?v=roll-psalms';
-import {createScene} from './scene.js?v=roll-psalms';
+import {createState,tick,restart,STEP} from './core.js?v=joint-motion';
+import {checkpoints,JONATHAN,VERSION,nearbyPsalm,street} from './world.js?v=joint-motion';
+import {createScene} from './scene.js?v=joint-motion';
 const $=s=>document.querySelector(s),canvas=$('#world'),menu=$('#menu'),primary=$('#menu-primary'),secondary=$('#menu-secondary');
 let saved=0;try{const v=JSON.parse(localStorage.getItem('david-escape-checkpoint')||'null');if(v?.version===VERSION&&Number.isInteger(v.checkpoint))saved=Math.max(0,Math.min(2,v.checkpoint));}catch{}
 let s=createState(saved),scene,mode='intro',last=0,accumulator=0,pendingTalk=false,crouch=false,rewindBurst=0,primaryAction,secondaryAction;

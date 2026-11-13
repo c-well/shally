@@ -1,5 +1,5 @@
 import * as T from '/kids-assets/vendor/three-0.180.0/three.module.min.js';
-import {platforms,obstacles,guardPositions,JONATHAN,street,psalms} from './world.js?v=roll-psalms';
+import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,stepJoint} from './world.js?v=joint-motion';
 const color={sand:0xb9a17d,trim:0xd9c394,stone:0x8b9282,grass:0x566e57,wall:0x9d8a6e,crate:0x65513b,rock:0x737d70};
 export function createScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -71,11 +71,11 @@ export function createScene(canvas){
   const cloth=box(0,.97,-.24,.45,.7,.07,cape,body);cloth.rotation.x=-.12;
   const limbs=[];
   for(const side of [-1,1]){
-   const arm=new T.Group();arm.position.set(side*.29,1.17,0);body.add(arm);pole(0,-.16,0,.075,.32,tunic,arm);pole(0,-.4,.015,.055,.23,0xae805e,arm);orb(0,-.54,.025,.065,.07,.065,0xae805e,arm);
-   const leg=new T.Group();leg.position.set(side*.12,.63,0);body.add(leg);pole(0,-.2,0,.083,.38,0x887557,leg);pole(0,-.46,.01,.08,.22,0x594c3c,leg);box(0,-.58,.055,.17,.12,.29,0x473d32,leg);limbs.push({arm,leg,side});
+   const arm=new T.Group();arm.position.set(side*.29,1.17,0);body.add(arm);pole(0,-.16,0,.075,.32,tunic,arm);const elbow=new T.Group();elbow.position.y=-.31;arm.add(elbow);pole(0,-.09,.015,.055,.23,0xae805e,elbow);orb(0,-.23,.025,.065,.07,.065,0xae805e,elbow);
+   const leg=new T.Group();leg.position.set(side*.12,.63,0);body.add(leg);pole(0,-.2,0,.083,.38,0x887557,leg);const knee=new T.Group();knee.position.y=-.36;leg.add(knee);pole(0,-.1,.01,.08,.22,0x594c3c,knee);box(0,-.22,.055,.17,.12,.29,0x473d32,knee);limbs.push({arm,leg,knee,elbow,side,joints:{}});
   }
   if(guard){pole(.42,.95,0,.025,1.9,0x705b43,root);const spear=new T.Mesh(new T.ConeGeometry(.075,.22,4),mat(0x9ca7a1));spear.position.set(.42,1.98,0);root.add(spear);}
-  return {root,body,limbs,cloth};
+  return {root,body,limbs,cloth,rig:{}};
  }
  const scrolls=psalms.map(v=>{const g=new T.Group();scene.add(g);g.position.set(v.x,v.y+.65,v.z);box(0,0,0,.52,.38,.045,0xffdc92,g);for(const y of [-.19,.19])pole(0,y,0,.065,.58,0xdcac66,g).rotation.z=Math.PI/2;for(const y of [-.08,0,.08])box(0,y,.026,.32,.014,.008,0x916f40,g);return g;});
  const david=person(),jonathan=person({tunic:0x8fa3a1,cape:0xb49150});jonathan.root.position.set(JONATHAN.x,JONATHAN.y,JONATHAN.z);jonathan.root.rotation.y=.1;
@@ -95,6 +95,29 @@ export function createScene(canvas){
   person.limbs.forEach(({arm,leg,side})=>{arm.rotation.x=hang?-2.7:air?-1.0:-wave*side*.8;arm.rotation.z=hang?side*.25:side*.08;leg.rotation.x=crouch?-.7:hang?.2:air?.4:wave*side*.85;});
   person.cloth.rotation.x=-.12-Math.min(speed/5.6,1)*.3+Math.sin(t*4)*.035;
  }
+ // Keep feet and game collisions authoritative while the articulated body follows with inertia.
+ function drive(bank,id,goal,dt,lo,hi,rate){
+  const j=bank[id]??={a:Math.min(hi,Math.max(lo,goal)),v:0};
+  return stepJoint(j,goal,dt,lo,hi,rate);
+ }
+ function physicalPose(actor,dt,vertical=0,ground=true,tuck=0){
+  const r=actor.rig,root=actor.root,pos=root.position,yaw=root.rotation.y;
+  const turn=r.yaw===undefined?0:Math.atan2(Math.sin(yaw-r.yaw),Math.cos(yaw-r.yaw));
+  const dx=pos.x-(r.x??pos.x),dz=pos.z-(r.z??pos.z),forward=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/Math.max(.008,dt);
+  const push=Math.max(-1,Math.min(1,(forward-(r.forward??forward))*.4));
+  const impact=ground&&!r.ground?Math.min(1,Math.max(0,-(r.vertical||0)/13)):0;
+  const lean=drive(r,'lean',.18*push+.1*Math.min(1,Math.abs(forward)/5),dt,-.28,.28,11);
+  actor.body.rotation.x+=lean;actor.body.rotation.z=drive(r,'sway',Math.max(-.23,Math.min(.23,-turn*1.6)),dt,-.27,.27,10);
+  for(const l of actor.limbs){const b=l.joints;
+   if(impact&&b.knee){b.knee.v+=impact*12;b.elbow.v-=impact*6;}
+   l.arm.rotation.x=drive(b,'arm',l.arm.rotation.x-push*.28,dt,-2.9,1.25,16);
+   l.arm.rotation.z=drive(b,'side',l.arm.rotation.z+actor.body.rotation.z*.6,dt,-2.95,2.95,15);
+   l.leg.rotation.x=drive(b,'hip',l.leg.rotation.x,dt,-1.5,1.4,19);
+   l.elbow.rotation.x=drive(b,'elbow',-.16-Math.abs(l.arm.rotation.x)*.28-tuck*.65,dt,-1.6,.03,13);
+   l.knee.rotation.x=drive(b,'knee',.05+Math.max(0,-l.leg.rotation.x)*.65+(ground?0:.24)+tuck*.75,dt,0,1.55,16);
+  }
+  Object.assign(r,{x:pos.x,z:pos.z,yaw,forward,vertical,ground});
+ }
  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();
  function render(s,dt){
   anim+=dt;const p=s.p;david.root.position.set(p.x,p.y,p.z);let delta=p.face-david.root.rotation.y;delta=Math.atan2(Math.sin(delta),Math.cos(delta));david.root.rotation.y+=delta*Math.min(1,dt*14);
@@ -103,9 +126,11 @@ export function createScene(canvas){
   scrolls.forEach((g,i)=>{g.position.y=psalms[i].y+.65+Math.sin(anim*2+i)*.07;g.rotation.y=anim*.65+i;});
   const u=s.windowIntro??1;
   if(u<1){const climb=Math.min(1,u/.38),lower=Math.max(0,(u-.38)/.62);david.root.position.set(.45+.55*climb,6.43+.3*Math.sin(climb*Math.PI)-1.43*lower,4.65-.55*climb-1.1*lower);david.root.rotation.y=Math.PI;animatePerson(david,0,anim,false,u>.32&&u<.93,true);}
-  michal.limbs[0].arm.rotation.z=-2.55+.26*Math.sin(anim*6);michal.limbs[0].arm.rotation.x=-.32;
+  animatePerson(michal,0,anim);michal.limbs[0].arm.rotation.z=-2.55+.26*Math.sin(anim*6);michal.limbs[0].arm.rotation.x=-.32;
   animatePerson(jonathan,0,anim);jonathan.root.rotation.y=Math.atan2(p.x-JONATHAN.x,p.z-JONATHAN.z);
   guardPositions(s.time).forEach((g,i)=>{guards[i].root.position.set(g.x,g.y,g.z);guards[i].root.rotation.y=Math.atan2(g.dx,0);animatePerson(guards[i],2,anim+i);cones[i].position.set(g.x,1.52,g.z);cones[i].rotation.z=g.dx>0?0:Math.PI;cones[i].material.opacity=s.checkpoint===1?.3:0;});
+  physicalPose(david,dt,p.vy,p.ground,p.roll>0?Math.sin(Math.PI*p.roll/.65):p.crouch?.55:0);
+  physicalPose(michal,dt);physicalPose(jonathan,dt);for(const guard of guards)physicalPose(guard,dt);
   if(s.events.includes('land')||s.events.includes('jump'))puff(p);
   for(const q of dust){q.life=Math.max(0,q.life-dt);q.mesh.material.opacity=q.life*.55;q.mesh.position.x+=q.vx*dt;q.mesh.position.z+=q.vz*dt;q.mesh.position.y+=dt*.3;}
   let floor=street.top;for(const b of platforms){if(Math.abs(p.x-b.x)<=b.w/2&&Math.abs(p.z-b.z)<=b.d/2&&b.top<=p.y+.1)floor=b.top;}

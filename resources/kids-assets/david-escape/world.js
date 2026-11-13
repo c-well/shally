@@ -44,3 +44,10 @@ export const psalms=[
  {x:2.8,y:6.8,z:-26.8,ref:'Psalm 4:8',verse:'I will both lay me down in peace, and sleep: for thou, LORD, only makest me dwell in safety.'}
 ];
 export function nearbyPsalm(p){return p.ground?psalms.find(v=>Math.abs(v.y-p.y)<.2&&Math.hypot(p.x-v.x,p.z-v.z)<1.4):null;}
+
+// Bounded active-ragdoll joint: animation supplies a rest angle, the spring carries momentum.
+export function stepJoint(j,target,dt,min,max,rate=13){
+ target=Math.max(min,Math.min(max,target));let time=Math.max(0,Math.min(.05,dt));
+ while(time>1e-8){const h=Math.min(time,1/120);j.v+=((target-j.a)*rate*rate-1.55*rate*j.v)*h;j.a+=j.v*h;
+ if(j.a<min||j.a>max){j.a=Math.max(min,Math.min(max,j.a));j.v*= -.1;}time-=h;}return j.a;
+}
