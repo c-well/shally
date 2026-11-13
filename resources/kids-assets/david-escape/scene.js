@@ -1,5 +1,5 @@
 import * as T from '/kids-assets/vendor/three-0.180.0/three.module.min.js';
-import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,cityLimits,ladders,patrols,stepJoint} from './world.js?v=open-city';
+import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,hunts,nightAmount,cityLimits,ladders,patrols,stepJoint} from './world.js?v=district-hunts';
 const color={sand:0xb9a17d,trim:0xd9c394,stone:0x8b9282,grass:0x566e57,wall:0x9d8a6e,crate:0x65513b,rock:0x737d70};
 export function createScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -29,7 +29,7 @@ export function createScene(canvas){
  function pole(x,y,z,r,h,c,parent=scene){const m=new T.Mesh(cylinder,mat(c));m.position.set(x,y,z);m.scale.set(r,h,r);parent.add(m);return m;}
  function rng(n){return Math.abs(Math.sin(n*173.17+21.5)*43758.5453)%1;}
  for(const p of [street,...platforms,...obstacles]){
-  const h=p.top-p.bottom,c=p.kind==='bridge'?0x967250:color[p.kind]||color.sand;
+  const h=p.top-p.bottom,c=p.tint??(p.kind==='bridge'?0x967250:color[p.kind]||color.sand);
   const structure=box(p.x,p.bottom+h/2,p.z,p.w,h,p.d,c,scene,true);if(['roof','house','wall','stone'].includes(p.kind))structure.material=mat(c,{map:masonry});
   if(p.kind==='house'){box(p.x,p.top+.04,p.z,p.w+.12,.08,p.d+.12,0xd3b894);
    const front=p.z+p.d/2+.04;box(p.x,street.top+1.25,front,1.25,2.5,.08,0x634e40);
@@ -97,6 +97,8 @@ export function createScene(canvas){
   if(guard){for(const m of body.children){if(m.position.y>=1.6&&m.scale.x===.09)m.visible=false;}cloth.visible=false;orb(0,1.66,0,.255,.178,.235,0x586168,body);pole(0,1.605,0,.257,.065,0x786e59,body);for(const side of [-1,1])box(side*.214,1.49,-.015,.061,.19,.115,0x596268,body);pole(0,.79,0,.311,.085,0x605044,body);pole(.42,.95,0,.025,1.9,0x705b43,root);const spear=new T.Mesh(new T.ConeGeometry(.075,.22,4),mat(0x9ca7a1));spear.position.set(.42,1.98,0);root.add(spear);}
   return {root,body,limbs,cloth,rig:{}};
  }
+ const markers=hunts.flatMap(h=>h.pads.map(([x,z,y,w,d],i)=>{const a=x+w*.32,b=z+d*.32;pole(a,y+.39,b,.043,.78,0x5e4936);
+ const m=h.key==='market'?orb(a,y+.78,b,.14,.19,.14,h.color):box(a-.16,y+.69,b,.34,.23,.04,h.color);m.material=mat(h.color,{emissive:h.color,emissiveIntensity:.5}).clone();return {key:h.key,i,m};}));
  const scrolls=psalms.map(v=>{const g=new T.Group();scene.add(g);g.position.set(v.x,v.y+.65,v.z);box(0,0,0,.52,.38,.045,0xffdc92,g);for(const y of [-.19,.19])pole(0,y,0,.065,.58,0xdcac66,g).rotation.z=Math.PI/2;for(const y of [-.08,0,.08])box(0,y,.026,.32,.014,.008,0x916f40,g);return g;});
  const david=person({tunic:0xd69a48,cape:0x237674,hair:0x26201d,skin:0x825031}),jonathan=person({tunic:0x8fa3a1,cape:0xb49150});jonathan.root.position.set(JONATHAN.x,JONATHAN.y,JONATHAN.z);jonathan.root.rotation.y=.1;
  // The hero has his own silhouette: short coils, a woven mantle and a sling bag.
@@ -165,9 +167,9 @@ export function createScene(canvas){
  function render(s,dt,pace=1){
   anim+=dt*pace;const p=s.p;david.root.position.set(p.x,p.y,p.z);let delta=p.face-david.root.rotation.y;delta=Math.atan2(Math.sin(delta),Math.cos(delta));david.root.rotation.y+=delta*Math.min(1,dt*14);
   animatePerson(david,Math.hypot(p.vx,p.vz),anim,p.crouch,!!p.hang||!!p.climb,!p.ground&&!p.hang&&!p.climb);
-  if(p.climb?.ladder){for(const l of david.limbs){const stroke=Math.sin(p.climb.t*24+l.side*1.57);l.arm.rotation.x=-2.35+.55*stroke;l.leg.rotation.x=-.55-.48*stroke;}}
+  if(p.climb?.ladder){for(const l of david.limbs){const stroke=Math.sin((p.y-p.climb.base)*Math.PI/.43+l.side*1.57);l.arm.rotation.x=-2.43+.53*stroke;l.arm.rotation.z=l.side*.13;l.leg.rotation.x=-.52+.48*stroke;}}
   if(p.roll>0){const u=1-p.roll/.65,a=u*Math.PI*2;david.body.rotation.x=a;david.body.position.y=.85*(1-Math.cos(a));david.body.position.z=-.85*Math.sin(a);for(const l of david.limbs){l.leg.rotation.x=-.9*Math.sin(Math.PI*u);l.arm.rotation.x=-1.3*Math.sin(Math.PI*u);}}else david.body.position.z=0;
-  scrolls.forEach((g,i)=>{g.position.y=psalms[i].y+.65+Math.sin(anim*2+i)*.07;g.rotation.y=anim*.65+i;});
+  markers.forEach(({key,i,m})=>m.material.emissiveIntensity=i===s.hunts[key]?1+.6*Math.sin(anim*4):i<s.hunts[key]?.6:.07);scrolls.forEach((g,i)=>{g.visible=!psalms[i].hunt||s.hunts[psalms[i].hunt]>=4;g.position.y=psalms[i].y+.65+Math.sin(anim*2+i)*.07;g.rotation.y=anim*.65+i;});
   gateBars.visible=s.checkpoint<=1&&!s.read.includes('Psalm 3:3');
   const u=s.windowIntro??1;
   if(u<1){const q=Math.min(1,Math.max(0,(u-.24)/.61)),climb=Math.min(1,q/.38),lower=Math.max(0,(q-.38)/.62);

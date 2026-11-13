@@ -32,6 +32,17 @@ for(const side of [-1,1]){
 }
 export const cityLimits={left:-51,right:51,near:39,far:-169};
 export function areaName(p){if(p.z<-75)return 'Olive fields';if(p.z<-40)return 'Courtyard district';return p.x<-8?'West market':p.x>8?'East terraces':'Lantern rooftops';}
+// Start on the outer market roof or terrace. Each landing lights the next marker.
+export const hunts=[
+ {key:'market',name:'Lantern Leap',hint:'West Market: find the amber lamps above the striped awnings.',ref:'Psalm 119:105',color:0xe1a43e,
+ pads:[[-31,5,6.15,2.6,2.8],[-35,5,6.65,2.4,2.2],[-38.6,3.6,7.1,2.4,2.4],[-42,5,7.6,3,3]]},
+ {key:'terraces',name:'Sky Steps',hint:'East Terraces: follow the blue pennants above the northern terrace.',ref:'Psalm 121:2',color:0x48a5b2,
+ pads:[[29,-23,6.5,3,2.6],[32,-25.2,7.15,2.5,2.4],[34.8,-22.8,7.8,2.6,2.4],[38,-25,8.45,3,3]]}
+];
+for(const h of hunts)h.pads.forEach(([x,z,top,w,d],i)=>platforms.push({id:h.key+i,x,z,top,w,d,bottom:top-.22,kind:'hunt',tint:h.color}));
+export function huntLanding(s){
+ for(const h of hunts){const n=s.hunts[h.key];if(n>=h.pads.length)continue;
+ const [x,z,y,w,d]=h.pads[n];if(s.p.ground&&Math.abs(s.p.y-y)<.04&&Math.abs(s.p.x-x)<w/2+.14&&Math.abs(s.p.z-z)<d/2+.14){s.hunts[h.key]++;s.events.push('hunt-step');}}}
 export const obstacles = [
  {id:'cover1',x:0,z:-50,w:3.2,d:1.5,top:2.85,bottom:1.5,kind:'crate'},
  {id:'cover2',x:-5,z:-57,w:2,d:2,top:3.05,bottom:1.5,kind:'crate'},
@@ -59,13 +70,15 @@ export const bounds = b => ({minX:b.x-b.w/2,maxX:b.x+b.w/2,minZ:b.z-b.d/2,maxZ:b
 
 export const street={id:'roof-lane',x:0,z:-65,w:104,d:210,top:-2.8,bottom:-3.25,kind:'sand'};
 export const psalms=[
+ {x:-42,y:7.6,z:5,hunt:'market',ref:'Psalm 119:105',verse:'Thy word is a lamp unto my feet, and a light unto my path.'},
+ {x:38,y:8.45,z:-25,hunt:'terraces',ref:'Psalm 121:2',verse:'My help cometh from the LORD, which made heaven and earth.'},
  {x:-5,y:3.05,z:-57,ref:'Psalm 3:3',verse:'But thou, O LORD, art a shield for me; my glory, and the lifter up of mine head.'},
  {x:-3,y:3.05,z:-94,ref:'Psalm 16:11',verse:'Thou wilt shew me the path of life: in thy presence is fulness of joy; at thy right hand there are pleasures for evermore.'},
  {x:1.4,y:5,z:-2,ref:'Psalm 23:1',verse:'The LORD is my shepherd; I shall not want.'},
  {x:3.2,y:6.8,z:-17,ref:'Psalm 56:3',verse:'What time I am afraid, I will trust in thee.'},
  {x:2.8,y:6.8,z:-26.8,ref:'Psalm 4:8',verse:'I will both lay me down in peace, and sleep: for thou, LORD, only makest me dwell in safety.'}
 ];
-export function nearbyPsalm(p){return p.ground?psalms.find(v=>Math.abs(v.y-p.y)<.2&&Math.hypot(p.x-v.x,p.z-v.z)<1.4):null;}
+export function nearbyPsalm(p,progress={}){return p.ground?psalms.find(v=>(!v.hunt||progress[v.hunt]>=4)&&Math.abs(v.y-p.y)<.2&&Math.hypot(p.x-v.x,p.z-v.z)<1.4):null;}
 
 // Bounded active-ragdoll joint: animation supplies a rest angle, the spring carries momentum.
 export function stepJoint(j,target,dt,min,max,rate=13){
@@ -77,7 +90,7 @@ export function stepJoint(j,target,dt,min,max,rate=13){
 export function nightAmount(time,chapter){const u=Math.max(0,Math.min(1,Math.max(chapter*.36,time/125)));return u*u*(3-2*u);}
 export function awardPsalm(s,ref){if(!psalms.some(p=>p.ref===ref)||s.read.includes(ref))return false;s.read.push(ref);return true;}
 
-export function makeDogs(){return [{x:0,y:5,z:-10},{x:2,y:6.8,z:-26}].map((q,i)=>({...q,id:i,friend:false,face:0,still:0,guard:-1,lure:0,pace:0}));}
+export function makeDogs(){return [{x:0,y:5,z:-10},{x:2,y:6.8,z:-26}].map((q,i)=>({...q,id:i,friend:false,order:"stay",face:0,still:0,guard:-1,lure:0,pace:0}));}
 export function patrols(s){return guardPositions(s.time).map((g,i)=>{
  const dog=s.dogs.find(d=>d.guard===i&&d.lure>0);if(!dog)return g;
  const u=Math.min(1,(7-dog.lure)/2,dog.lure/1.5),side=dog.side;
@@ -88,14 +101,19 @@ function dogFloor(x,z){const on=platforms.find(b=>Math.abs(x-b.x)<=b.w/2&&Math.a
  // Bound across the short gaps between rooftops.
  if(x>=-.5&&x<=2.5)for(let i=1;i<5;i++){const a=platforms[i-1],b=platforms[i],start=a.z-a.d/2,end=b.z+b.d/2;if(z<start&&z>end){const t=(z-start)/(end-start);return a.top+(b.top-a.top)*t+.65*Math.sin(Math.PI*t);}}
  return street.top;}
+export function commandDog(s,id,order){
+ const d=s.dogs.find(v=>v.id===id&&v.friend);if(!d)return false;
+ if(order==='stay'||order==='follow'){d.order=order;d.guard=-1;d.lure=0;d.pace=0;return true;}
+ if(order!=='guard'||s.checkpoint!==1)return false;
+ const targets=patrols(s).map((g,i)=>({g,i,dist:Math.hypot(g.x-s.p.x,g.z-s.p.z)})).filter(t=>!t.g.distracted&&t.dist<14).sort((a,b)=>a.dist-b.dist);
+ if(!targets.length)return false;d.guard=targets[0].i;d.lure=7;d.side=s.p.x>=0?-1:1;s.events.push('dog-sent');return true;
+}
 export function updateDogs(s,a,dt){
  const p=s.p;s.glow=Math.max(0,s.glow-dt);
- if(a.interact&&canSend(s)){const dog=s.dogs.find(d=>d.friend&&d.lure<=0),gs=patrols(s);const i=gs.map((g,i)=>({i,d:g.distracted?Infinity:Math.hypot(g.x-p.x,g.z-p.z)})).sort((a,b)=>a.d-b.d)[0].i;
- dog.guard=i;dog.lure=7;dog.side=p.x>=0?-1:1;s.events.push('dog-sent');}
  for(const dog of s.dogs){const dist=Math.hypot(p.x-dog.x,p.z-dog.z);let x=dog.x,z=dog.z,speed=0;
  if(dog.lure>0){dog.lure=Math.max(0,dog.lure-dt);x=dog.side*7;z=-54-dog.guard*11;speed=6;if(!dog.lure)dog.guard=-1;}
- else if(dog.friend){x=p.x-(dog.id?1:-1)*.8;z=p.z+1.35;speed=6;}
- else if(dist<17&&p.z<-.1){x=p.x;z=p.z;speed=3.7;}
+ else if(dog.friend&&dog.order==='follow'){x=p.x-(dog.id?1:-1)*.8;z=p.z+1.35;speed=6;}
+ else if(!dog.friend&&dist<17&&p.z<-.1){x=p.x;z=p.z;speed=3.7;}
  const dx=x-dog.x,dz=z-dog.z,m=Math.hypot(dx,dz),stride=Math.min(speed*dt,m);dog.pace=stride/dt;
  if(stride>.0001){dog.face=Math.atan2(dx,dz);dog.x+=dx/m*stride;dog.z+=dz/m*stride;}
  dog.y+=(dogFloor(dog.x,dog.z)-dog.y)*Math.min(1,dt*12);
