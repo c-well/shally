@@ -1,14 +1,25 @@
 import * as T from '/kids-assets/vendor/three-0.180.0/three.module.min.js';
-import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,stepJoint} from './world.js?v=joint-motion';
+import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,stepJoint} from './world.js?v=nightfall';
 const color={sand:0xb9a17d,trim:0xd9c394,stone:0x8b9282,grass:0x566e57,wall:0x9d8a6e,crate:0x65513b,rock:0x737d70};
 export function createScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.25:1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
- const scene=new T.Scene();const sky=document.createElement('canvas');sky.width=4;sky.height=256;const sk=sky.getContext('2d'),gradient=sk.createLinearGradient(0,0,0,256);gradient.addColorStop(0,'#183950');gradient.addColorStop(.55,'#8a9c9e');gradient.addColorStop(1,'#e6b485');sk.fillStyle=gradient;sk.fillRect(0,0,4,256);scene.background=new T.CanvasTexture(sky);scene.fog=new T.FogExp2(0x8e9994,.012);
+ const scene=new T.Scene();scene.fog=new T.FogExp2(0x8e9994,.012);
  const stoneCanvas=document.createElement('canvas');stoneCanvas.width=stoneCanvas.height=256;const stoneContext=stoneCanvas.getContext('2d');stoneContext.fillStyle='#bcae94';stoneContext.fillRect(0,0,256,256);for(let row=0;row<8;row++)for(let col=-1;col<5;col++){const x=col*64+(row%2)*32,y=row*32;const shade=165+Math.floor(rng(row*13+col+20)*30);stoneContext.fillStyle=`rgb(${shade+22},${shade+12},${shade})`;stoneContext.fillRect(x+1,y+1,62,30);stoneContext.fillStyle='#ffffff09';stoneContext.fillRect(x+2,y+2,60,1);}const masonry=new T.CanvasTexture(stoneCanvas);masonry.colorSpace=T.SRGBColorSpace;masonry.wrapS=masonry.wrapT=T.RepeatWrapping;masonry.anisotropy=4;
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;const gc=glowCanvas.getContext('2d'),gl=gc.createRadialGradient(32,32,0,32,32,32);gl.addColorStop(0,'#fff1bdcc');gl.addColorStop(.2,'#ffd58755');gl.addColorStop(1,'#ffd58700');gc.fillStyle=gl;gc.fillRect(0,0,64,64);const glowTexture=new T.CanvasTexture(glowCanvas);
  const camera=new T.PerspectiveCamera(57,1,.1,180);
- scene.add(new T.HemisphereLight(0xc0e2f3,0x655e48,2.5));
+ const hemi=new T.HemisphereLight(0xc0e2f3,0x655e48,2.5);scene.add(hemi);
+ const duskFog=new T.Color(0x8e9994),nightFog=new T.Color(0x384560),sunset=new T.Color(0xffd3a0),moonlight=new T.Color(0xbad1ff);
+ const skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{night:{value:0}},
+ vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec3 dir;uniform float night;
+ void main(){vec3 d=normalize(dir);float h=smoothstep(-.12,.72,d.y);
+ vec3 c=mix(mix(vec3(.91,.51,.27),vec3(.12,.25,.38),h),mix(vec3(.21,.26,.38),vec3(.025,.042,.12),h),night);
+ vec2 uv=vec2(atan(d.z,d.x),asin(clamp(d.y,-1.,1.)))*100.;vec2 id=floor(uv);
+ float star=fract(sin(dot(id,vec2(127.1,311.7)))*43758.54);
+ c+=vec3(.84,.89,1.)*night*step(.966,star)*(1.-smoothstep(.02,.19,length(fract(uv)-.5)))*smoothstep(.03,.2,d.y);
+ float m=length(d-normalize(vec3(.38,.49,-.78)));c+=night*vec3(.85,.91,1.)*((1.-smoothstep(.038,.044,m))+.12*exp(-14.*m));gl_FragColor=vec4(c,1.);}`});
+ const skyDome=new T.Mesh(new T.SphereGeometry(140,32,16),skyMat);skyDome.renderOrder=-5;skyDome.frustumCulled=false;scene.add(skyDome);
  const sun=new T.DirectionalLight(0xffd3a0,3.4);sun.position.set(-14,28,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:75});sun.shadow.bias=-.001;sun.shadow.normalBias=.03;scene.add(sun,sun.target);
  const mats=new Map(),solidMeshes=[];
  function mat(c,extra={}){const key=c+'|'+(extra.map?.uuid||'')+'|'+(extra.emissive||'')+'|'+(extra.emissiveIntensity||'');if(!mats.has(key))mats.set(key,new T.MeshStandardMaterial({color:c,roughness:.91,...extra}));return mats.get(key);}
@@ -119,8 +130,8 @@ export function createScene(canvas){
   Object.assign(r,{x:pos.x,z:pos.z,yaw,forward,vertical,ground});
  }
  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();
- function render(s,dt){
-  anim+=dt;const p=s.p;david.root.position.set(p.x,p.y,p.z);let delta=p.face-david.root.rotation.y;delta=Math.atan2(Math.sin(delta),Math.cos(delta));david.root.rotation.y+=delta*Math.min(1,dt*14);
+ function render(s,dt,pace=1){
+  anim+=dt*pace;const p=s.p;david.root.position.set(p.x,p.y,p.z);let delta=p.face-david.root.rotation.y;delta=Math.atan2(Math.sin(delta),Math.cos(delta));david.root.rotation.y+=delta*Math.min(1,dt*14);
   animatePerson(david,Math.hypot(p.vx,p.vz),anim,p.crouch,!!p.hang||!!p.climb,!p.ground&&!p.hang&&!p.climb);
   if(p.roll>0){const u=1-p.roll/.65,a=u*Math.PI*2;david.body.rotation.x=a;david.body.position.y=.85*(1-Math.cos(a));david.body.position.z=-.85*Math.sin(a);for(const l of david.limbs){l.leg.rotation.x=-.9*Math.sin(Math.PI*u);l.arm.rotation.x=-1.3*Math.sin(Math.PI*u);}}else david.body.position.z=0;
   scrolls.forEach((g,i)=>{g.position.y=psalms[i].y+.65+Math.sin(anim*2+i)*.07;g.rotation.y=anim*.65+i;});
@@ -141,7 +152,8 @@ export function createScene(canvas){
   if(hit)desired.copy(target).addScaledVector(direction,Math.max(1.25,hit.distance-.3));
   if(!cameraReady||camera.position.distanceTo(desired)>18){camera.position.copy(desired);cameraReady=true;}else camera.position.lerp(desired,1-Math.exp(-dt*8));
   if(u<1)camera.lookAt(0,6.8,4);else camera.lookAt(p.x,p.y+1.1,p.z-1.6);sun.position.set(p.x-14,p.y+28,p.z+12);sun.target.position.set(p.x,p.y,p.z-8);
-  lanterns.forEach((l,i)=>l.material.emissiveIntensity=1.4+Math.sin(anim*4+i)*.15);
+
+  const n=nightAmount(s.time,s.checkpoint);skyDome.position.copy(camera.position);skyMat.uniforms.night.value=n;scene.fog.color.copy(duskFog).lerp(nightFog,n);hemi.intensity=2.5-.85*n;sun.color.copy(sunset).lerp(moonlight,n);sun.intensity=3.4-1.65*n;lanterns.forEach((lamp,i)=>lamp.material.emissiveIntensity=1.4+n*1.4+Math.sin(anim*4+i)*.15);
   renderer.render(scene,camera);
  }
  return {render,resize,rotate:d=>{yaw+=d;},recenter:()=>{yaw=0;cameraReady=false;},yaw:()=>yaw,dispose:()=>renderer.dispose()};

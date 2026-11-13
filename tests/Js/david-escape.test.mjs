@@ -62,3 +62,7 @@ test('joint impulses settle and respect limits at phone and desktop frame rates'
  const {stepJoint}=await import('../../resources/kids-assets/david-escape/world.js');
  for(const fps of [20,30,60,120]){const j={a:0,v:15};for(let k=0;k<3*fps;k++){stepJoint(j,.25,1/fps,0,1);assert.ok(j.a>=0&&j.a<=1);}assert.ok(Math.abs(j.a-.25)<.001);}
 });
+
+test('scripture improves actual speed, does not stack twice, and survives checkpoint restart',async()=>{
+ const {awardPsalm,psalms,nightAmount}=await import('../../resources/kids-assets/david-escape/world.js');const a=createState(),b=createState();for(const v of psalms){assert.ok(awardPsalm(b,v.ref));assert.equal(awardPsalm(b,v.ref),false);}restart(b);assert.equal(b.read.length,3);for(let i=0;i<14;i++){tick(a,{z:-1});tick(b,{z:-1});}assert.ok(b.p.vz<a.p.vz);assert.equal(nightAmount(0,0),0);assert.ok(nightAmount(0,2)>0.7);assert.equal(nightAmount(200,0),1);
+});

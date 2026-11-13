@@ -51,3 +51,6 @@ export function stepJoint(j,target,dt,min,max,rate=13){
  while(time>1e-8){const h=Math.min(time,1/120);j.v+=((target-j.a)*rate*rate-1.55*rate*j.v)*h;j.a+=j.v*h;
  if(j.a<min||j.a>max){j.a=Math.max(min,Math.min(max,j.a));j.v*= -.1;}time-=h;}return j.a;
 }
+
+export function nightAmount(time,chapter){const u=Math.max(0,Math.min(1,Math.max(chapter*.36,time/125)));return u*u*(3-2*u);}
+export function awardPsalm(s,ref){if(!psalms.some(p=>p.ref===ref)||s.read.includes(ref))return false;s.read.push(ref);return true;}

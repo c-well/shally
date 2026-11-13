@@ -1,4 +1,4 @@
-import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street} from './world.js?v=joint-motion';
+import {START,platforms,obstacles,checkpoints,guardPositions,JONATHAN,bounds,street} from './world.js?v=nightfall';
 export const STEP=1/60;
 const R=.28, HEIGHT=1.65, GRAVITY=21, JUMP=8.7;
 const colliders=[...platforms,...obstacles,street];
@@ -7,9 +7,9 @@ const copy=p=>({...p,hang:p.hang?{...p.hang}:null,climb:p.climb?{...p.climb}:nul
 export function createState(checkpoint=0){
  const c=checkpoints[clamp(Number.isInteger(checkpoint)?checkpoint:0,0,2)];
  return {p:{x:c.x,y:c.y,z:c.z,vx:0,vy:0,vz:0,face:Math.PI,climb:null,ground:true,roll:0,coyote:.12,jumpBuffer:0,hang:null,crouch:false},
- search:false,time:0,checkpoint:c.id,alarm:0,history:[],failure:null,completed:false,rewinding:false,events:[],jumpWas:false,climbWas:false,stumbles:0};
+ read:[],search:false,time:0,checkpoint:c.id,alarm:0,history:[],failure:null,completed:false,rewinding:false,events:[],jumpWas:false,climbWas:false,stumbles:0};
 }
-export function restart(s){const n=createState(s.checkpoint);n.stumbles=s.stumbles;Object.assign(s,n);}
+export function restart(s){const n=createState(s.checkpoint);n.read=[...s.read];n.stumbles=s.stumbles;Object.assign(s,n);}
 function horizontalOverlap(p,b,pad=R){const q=bounds(b);return p.x+pad>q.minX&&p.x-pad<q.maxX&&p.z+pad>q.minZ&&p.z-pad<q.maxZ;}
 function moveAxis(p,axis,amount){
  p[axis]+=amount;const h=p.crouch?.95:HEIGHT;
@@ -51,22 +51,23 @@ export function tick(s,input={},dt=STEP){
  s.rewinding=false;if(s.failure||s.completed)return;
  s.history.push({p:copy(s.p),time:s.time,alarm:s.alarm,search:s.search});if(s.history.length>300)s.history.shift();
  s.time+=dt;const p=s.p;
+ const agility=1+.1*s.read.length;
  const jumpPressed=a.jump&&!s.jumpWas,climbPressed=a.climb&&!s.climbWas;s.jumpWas=!!a.jump;s.climbWas=!!a.climb;
  if(p.roll>0){p.roll=Math.max(0,p.roll-dt);moveAxis(p,'x',Math.sin(p.face)*1.25*dt);moveAxis(p,'z',Math.cos(p.face)*1.25*dt);return;}
  if(p.ground&&Math.abs(p.y-street.top)<.01&&(jumpPressed||climbPressed)){
   const roofs=platforms.filter(b=>b.kind==='roof').map(b=>{const q=bounds(b),x=clamp(p.x,q.minX+.5,q.maxX-.5),z=clamp(p.z,q.minZ+.5,q.maxZ-.5);return {x,z,y:b.top,d:Math.hypot(x-p.x,z-p.z)};}).sort((a,b)=>a.d-b.d);
   const h=roofs[0];if(h.d<2){p.climb={x:p.x,y:p.y,z:p.z,tx:h.x,ty:h.y,tz:h.z,t:0,duration:1.15};p.ground=false;s.events.push('climb');return;}
  }
- if(p.climb){const c=p.climb;c.t=Math.min(1,c.t+dt/(c.duration||.32));const u=c.t*c.t*(3-2*c.t);p.x=c.x+(c.tx-c.x)*u;p.y=c.y+(c.ty-c.y)*u;p.z=c.z+(c.tz-c.z)*u;if(c.t===1){p.climb=null;p.ground=true;p.coyote=.12;}return;}
+ if(p.climb){const c=p.climb;c.t=Math.min(1,c.t+dt*agility/(c.duration||.32));const u=c.t*c.t*(3-2*c.t);p.x=c.x+(c.tx-c.x)*u;p.y=c.y+(c.ty-c.y)*u;p.z=c.z+(c.tz-c.z)*u;if(c.t===1){p.climb=null;p.ground=true;p.coyote=.12;}return;}
  if(p.hang){if(jumpPressed||climbPressed){const h=p.hang;p.climb={x:p.x,y:p.y,z:p.z,tx:h.x,ty:h.y,tz:h.z,t:0};p.hang=null;p.ground=false;s.events.push('climb');}else if(a.crouch){p.hang=null;p.vy=-2;p.y-=.15;}return;}
  p.crouch=!!a.crouch&&p.ground;
  if(jumpPressed)p.jumpBuffer=.15;else p.jumpBuffer=Math.max(0,p.jumpBuffer-dt);
  p.coyote=p.ground?.12:Math.max(0,p.coyote-dt);
- if(p.jumpBuffer>0&&p.coyote>0&&!p.crouch){p.vy=JUMP;p.ground=false;p.coyote=0;p.jumpBuffer=0;s.events.push('jump');}
+ if(p.jumpBuffer>0&&p.coyote>0&&!p.crouch){p.vy=JUMP*(1+.025*s.read.length);p.ground=false;p.coyote=0;p.jumpBuffer=0;s.events.push('jump');}
  if(!a.jump&&p.vy>3.7)p.vy=3.7;
- const mag=Math.hypot(a.x,a.z),speed=p.crouch?2.25:5.6;
+ const mag=Math.hypot(a.x,a.z),speed=(p.crouch?2.25:5.6)*agility;
  const tx=mag>.05?a.x/Math.max(1,mag)*speed:0,tz=mag>.05?a.z/Math.max(1,mag)*speed:0;
- const smoothing=1-Math.exp(-dt*(p.ground?18:7));p.vx+=(tx-p.vx)*smoothing;p.vz+=(tz-p.vz)*smoothing;
+ const smoothing=1-Math.exp(-dt*(p.ground?18:7)*agility);p.vx+=(tx-p.vx)*smoothing;p.vz+=(tz-p.vz)*smoothing;
  if(mag>.1)p.face=Math.atan2(a.x,a.z);
  moveAxis(p,'x',p.vx*dt);moveAxis(p,'z',p.vz*dt);
  if(s.checkpoint===0&&p.y<4.9){p.x=clamp(p.x,-10,10);p.z=clamp(p.z,-39,9);}
