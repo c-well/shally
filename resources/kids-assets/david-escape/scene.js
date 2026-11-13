@@ -1,5 +1,5 @@
 import * as T from '/kids-assets/vendor/three-0.180.0/three.module.min.js';
-import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,patrols,stepJoint} from './world.js?v=shield-path';
+import {platforms,obstacles,guardPositions,JONATHAN,street,psalms,nightAmount,ladders,patrols,stepJoint} from './world.js?v=ladder-hero';
 const color={sand:0xb9a17d,trim:0xd9c394,stone:0x8b9282,grass:0x566e57,wall:0x9d8a6e,crate:0x65513b,rock:0x737d70};
 export function createScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
@@ -42,6 +42,8 @@ export function createScene(canvas){
    box(p.x,p.top+.035,p.z,p.w+.08,.07,p.d+.08,0x947750);
   }
  }
+ for(const l of ladders){const height=l.top-l.base;for(const side of [-1,1])box(l.x,l.base+height/2+.24,l.z+side*.33,.12,height+.48,.12,0x805533);
+  for(let h=.25;h<=height+.1;h+=.43)box(l.x+.01,l.base+h,l.z,.12,.09,.71,0xd3a56c);}
  // Michal's doorway and a visible rope mark the starting point.
  box(-2.1,6.75,4.65,1.8,3.5,.5,0xaf9879);box(2.1,6.75,4.65,1.8,3.5,.5,0xaf9879);box(0,8.4,4.65,2.4,.45,.5,0xd5ba8c);
  pole(1.1,6.8,4.1,.035,3.7,0xd9c18d);box(0,5.03,3.5,2.2,.05,1.5,0x935b48);
@@ -69,12 +71,12 @@ export function createScene(canvas){
  const shaft=pole(-1.4,1.72,-91,.017,.85,0xcbb287);shaft.rotation.z=.65;const feathers=box(-1.66,2.03,-91,.12,.12,.025,0xdfd9b9);feathers.rotation.z=.65;
  const grassGeo=new T.ConeGeometry(.1,.55,3),grass=new T.InstancedMesh(grassGeo,mat(0x8b9868),220),dummy=new T.Object3D();
  for(let i=0;i<220;i++){let x=(rng(i+600)-.5)*22,z=-77-rng(i+900)*38;if(Math.abs(x)<2.2)x+=x>0?3:-3;dummy.position.set(x,1.76,z);dummy.rotation.y=rng(i)*6;dummy.scale.setScalar(.6+rng(i+10));dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);}scene.add(grass);
- function person({tunic=0xc5b18a,cape=0x385e73,hair=0x342b25,guard=false}={}){
+ function person({tunic=0xc5b18a,cape=0x385e73,hair=0x342b25,guard=false,skin=0xae805e}={}){
   const root=new T.Group(),body=new T.Group();root.add(body);scene.add(root);
   const hips=new T.Group();hips.position.y=.68;body.add(hips);
   const tunicMesh=new T.Mesh(new T.CylinderGeometry(.24,.31,.65,8),mat(tunic));tunicMesh.position.y=.93;tunicMesh.castShadow=true;body.add(tunicMesh);
   pole(0,.78,0,.27,.09,0x614b34,body);box(0,.79,.267,.075,.09,.04,0xcbb178,body);
-  orb(0,1.46,0,.225,.26,.205,0xae805e,body);pole(0,1.22,0,.1,.15,0xae805e,body);
+  orb(0,1.46,0,.225,.26,.205,skin,body);pole(0,1.22,0,.1,.15,skin,body);
   for(let i=0;i<13;i++){const a=i*2.4;orb(Math.cos(a)*.17,1.61+(i%3)*.035,Math.sin(a)*.15,.09,.095,.09,hair,body);}
   // Small facial details; the camera mostly sees David's silhouette and cape.
   for(const x of [-.075,.075])orb(x,1.48,.191,.018,.018,.013,0x302d29,body);
@@ -82,14 +84,22 @@ export function createScene(canvas){
   const cloth=box(0,.97,-.24,.45,.7,.07,cape,body);cloth.rotation.x=-.12;
   const limbs=[];
   for(const side of [-1,1]){
-   const arm=new T.Group();arm.position.set(side*.29,1.17,0);body.add(arm);pole(0,-.16,0,.075,.32,tunic,arm);const elbow=new T.Group();elbow.position.y=-.31;arm.add(elbow);pole(0,-.09,.015,.055,.23,0xae805e,elbow);orb(0,-.23,.025,.065,.07,.065,0xae805e,elbow);
+   const arm=new T.Group();arm.position.set(side*.29,1.17,0);body.add(arm);pole(0,-.16,0,.075,.32,tunic,arm);const elbow=new T.Group();elbow.position.y=-.31;arm.add(elbow);pole(0,-.09,.015,.055,.23,skin,elbow);orb(0,-.23,.025,.065,.07,.065,skin,elbow);
    const leg=new T.Group();leg.position.set(side*.12,.63,0);body.add(leg);pole(0,-.2,0,.083,.38,0x887557,leg);const knee=new T.Group();knee.position.y=-.36;leg.add(knee);pole(0,-.1,.01,.08,.22,0x594c3c,knee);box(0,-.22,.055,.17,.12,.29,0x473d32,knee);limbs.push({arm,leg,knee,elbow,side,joints:{}});
   }
   if(guard){pole(.42,.95,0,.025,1.9,0x705b43,root);const spear=new T.Mesh(new T.ConeGeometry(.075,.22,4),mat(0x9ca7a1));spear.position.set(.42,1.98,0);root.add(spear);}
   return {root,body,limbs,cloth,rig:{}};
  }
  const scrolls=psalms.map(v=>{const g=new T.Group();scene.add(g);g.position.set(v.x,v.y+.65,v.z);box(0,0,0,.52,.38,.045,0xffdc92,g);for(const y of [-.19,.19])pole(0,y,0,.065,.58,0xdcac66,g).rotation.z=Math.PI/2;for(const y of [-.08,0,.08])box(0,y,.026,.32,.014,.008,0x916f40,g);return g;});
- const david=person(),jonathan=person({tunic:0x8fa3a1,cape:0xb49150});jonathan.root.position.set(JONATHAN.x,JONATHAN.y,JONATHAN.z);jonathan.root.rotation.y=.1;
+ const david=person({tunic:0xd69a48,cape:0x237674,hair:0x26201d,skin:0x825031}),jonathan=person({tunic:0x8fa3a1,cape:0xb49150});jonathan.root.position.set(JONATHAN.x,JONATHAN.y,JONATHAN.z);jonathan.root.rotation.y=.1;
+ // The hero has his own silhouette: short coils, a woven mantle and a sling bag.
+ for(let k=0;k<30;k++){const a=k*2.39996,r=.205*Math.sqrt((k+.4)/30);orb(Math.cos(a)*r,1.72-.075*r/.205,Math.sin(a)*r,.058,.066,.058,k%3?0x30231e:0x443026,david.body);}
+ for(const side of [-1,1]){orb(side*.209,1.46,0,.045,.068,.033,0x825031,david.body);box(side*.077,1.525,.19,.084,.022,.022,0x382823,david.body);}
+ david.cloth.scale.y=.57;david.cloth.position.y=1.04;david.cloth.rotation.z=-.13;
+ box(-.022,.84,-.287,.42,.043,.022,0xd7b369,david.body).rotation.z=-.13;
+ for(const z of [-.295,.272])box(-.03,1.01,z,.066,.64,.027,0x794d32,david.body).rotation.z=-.53;
+ orb(.245,.76,-.13,.134,.135,.095,0x90613d,david.body);box(.246,.788,-.212,.174,.092,.031,0xb48253,david.body);orb(.24,.774,-.235,.02,.021,.01,0xead09a,david.body);
+ pole(0,1.24,0,.188,.075,0x26736c,david.body);
  const michal=person({tunic:0xa45c68,cape:0xf1cc91});michal.root.position.set(-.68,6.36,4.46);michal.root.rotation.y=2.85;
  orb(0,1.65,-.04,.25,.14,.23,0xc98b76,michal.body);box(0,1.37,-.19,.39,.55,.09,0xc98b76,michal.body);
  box(0,6.32,4.65,2.5,.15,.64,0xcab28b);box(0,6.97,4.98,2.45,2.1,.08,0x53483d);
@@ -141,6 +151,7 @@ export function createScene(canvas){
  function render(s,dt,pace=1){
   anim+=dt*pace;const p=s.p;david.root.position.set(p.x,p.y,p.z);let delta=p.face-david.root.rotation.y;delta=Math.atan2(Math.sin(delta),Math.cos(delta));david.root.rotation.y+=delta*Math.min(1,dt*14);
   animatePerson(david,Math.hypot(p.vx,p.vz),anim,p.crouch,!!p.hang||!!p.climb,!p.ground&&!p.hang&&!p.climb);
+  if(p.climb?.ladder){for(const l of david.limbs){const stroke=Math.sin(p.climb.t*24+l.side*1.57);l.arm.rotation.x=-2.35+.55*stroke;l.leg.rotation.x=-.55-.48*stroke;}}
   if(p.roll>0){const u=1-p.roll/.65,a=u*Math.PI*2;david.body.rotation.x=a;david.body.position.y=.85*(1-Math.cos(a));david.body.position.z=-.85*Math.sin(a);for(const l of david.limbs){l.leg.rotation.x=-.9*Math.sin(Math.PI*u);l.arm.rotation.x=-1.3*Math.sin(Math.PI*u);}}else david.body.position.z=0;
   scrolls.forEach((g,i)=>{g.position.y=psalms[i].y+.65+Math.sin(anim*2+i)*.07;g.rotation.y=anim*.65+i;});
   gateBars.visible=s.checkpoint<=1&&!s.read.includes('Psalm 3:3');

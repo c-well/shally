@@ -84,3 +84,7 @@ export function updateDogs(s,a,dt){
  dog.still=close&&s.glow===0&&p.ground&&!p.roll&&!p.climb&&!p.hang&&Math.hypot(p.vx,p.vz)<.1?dog.still+dt:0;
  if(dog.still>=2){s.failure='dog';s.stumbles++;s.events.push('dog-caught');return;}
  }}
+
+// Rails, interaction and climb targets use the same authored locations.
+export const ladders=[...platforms.filter(p=>p.kind==='roof'),obstacles.find(p=>p.id==='field-stone')].map(b=>({x:b.x+b.w/2+.17,z:b.z,base:b.kind==='rock'?1.5:street.top,top:b.top,tx:b.x+b.w/2-.5}));
+export function nearLadder(p){return ladders.find(l=>Math.abs(p.y-l.base)<.25&&Math.abs(p.z-l.z)<.7&&Math.abs(p.x-l.x)<.85);}

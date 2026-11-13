@@ -86,3 +86,6 @@ test('both challenge scrolls can be reached by jumping from their approach; the 
  }
  const s=createState(1);Object.assign(s.p,{x:0,y:1.5,z:-74});for(let i=0;i<90;i++)tick(s,{z:-1});assert.equal(s.checkpoint,1);assert.equal(s.p.z,-75);s.read.push('Psalm 3:3');for(let i=0;i<50;i++)tick(s,{z:-1});assert.equal(s.checkpoint,2);
 });
+test('all marked ladders lift David onto walkable tops, including the field stone',async()=>{
+ const {ladders}=await import('../../resources/kids-assets/david-escape/world.js');for(const l of ladders){const s=createState(l.base===1.5?2:0);Object.assign(s.p,{x:l.x+.25,z:l.z,y:l.base,ground:true});tick(s,{jump:true});assert.ok(s.p.climb?.ladder);for(let i=0;i<260;i++)tick(s,{});assert.equal(s.p.y,l.top);assert.ok(s.p.ground);assert.equal(s.failure,null);}
+});
