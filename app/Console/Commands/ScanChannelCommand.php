@@ -71,6 +71,23 @@ class ScanChannelCommand extends Command
         $newOnly = array_filter($candidates, fn($c) => !in_array($c['id'], $existingIds, true));
         $this->line("  After dedup: " . count($newOnly) . " unprocessed.");
 
+        /* REAL_DATES (2026-11-18): the channel list now reports "NA" for every upload date,
+           and "NA" sorts after any YYYYMMDD, so the watermark below let archive sermons
+           (Oct 3, Aug 29) through as new. Ask YouTube for each candidate's real date and
+           drop any we cannot date, including streams that have not happened yet. Fail closed. */
+        $dated = [];
+        foreach (array_slice(array_values($newOnly), 0, 10) as $c) {
+            if (! preg_match('/^\d{8}$/', (string) ($c['upload_date'] ?? ''))) {
+                $c['upload_date'] = $this->realDate($c['id']);
+            }
+            if ($c['upload_date'] === null) {
+                $this->line("  ↷ Skipping {$c['title']} ({$c['id']}) — no real date (not streamed yet, or YouTube would not say)");
+                continue;
+            }
+            $dated[] = $c;
+        }
+        $newOnly = $dated;
+
         // WATERMARK_GUARDRAIL (2026-05-23, Karlons directive after Dr. Calvin Watkins incident):
         // The auto-scanner adds NEW videos only. It must never reach back into archives —
         // that's how a month-old North Bronx simulcast got auto-published as today's sermon.
@@ -88,6 +105,11 @@ class ScanChannelCommand extends Command
         }
 
         $newOnly = array_values(array_filter($newOnly, fn($c) => !$this->shouldSkipTitle($c['title'])));
+        /* NOT_A_SERMON (2026-11-18): short streams (a promo, a test, a clip) have a few dozen
+           caption lines. Each is remembered once and never picked again; before this, one such
+           clip was picked as the sermon and failed every scan from Nov 14 to Nov 18. */
+        $notSermon = json_decode(\App\Models\AppSetting::get('peace_not_sermon_videos', '[]'), true) ?: [];
+        $newOnly = array_values(array_filter($newOnly, fn($c) => !in_array($c['id'], $notSermon, true)));
         $this->line("  After event-skip filter: " . count($newOnly) . " candidates.");
 
         if (empty($newOnly)) {
@@ -114,6 +136,7 @@ class ScanChannelCommand extends Command
         $skipCache = array_filter($skipCache, fn($ts) => ($now - $ts) < 86400 * 4);
 
         $pick = null;
+        $shortClips = [];
         $fetcher = app(\App\Services\Peace\TranscriptFetcher::class);
         foreach ($newOnly as $candidate) {
             $vid = $candidate['id'];
@@ -124,6 +147,15 @@ class ScanChannelCommand extends Command
             }
             $this->line("  Checking captions on: {$candidate['title']} ({$vid}) …");
             $probe = $fetcher->getTranscript($vid);
+            if (!empty($probe) && count($probe) < 150) {
+                $this->line("  ↷ Skipping {$candidate['title']} ({$vid}) — only " . count($probe) . " caption lines, too short to be a sermon");
+                $shortClips[] = $vid;
+                if (! $dryRun) {
+                    $notSermon[] = $vid;
+                    \App\Models\AppSetting::set('peace_not_sermon_videos', json_encode(array_values(array_unique($notSermon))));
+                }
+                continue;
+            }
             if (!empty($probe)) {
                 $pick = $candidate;
                 $this->line("  ✓ Captions available — " . count($probe) . " caption events");
@@ -146,8 +178,11 @@ class ScanChannelCommand extends Command
             // already passed dedup + watermark + event-skip + caption filters, so it's a
             // real, recent, non-duplicate sermon. Whisper never guesses from a raw cache.
             // $newOnly is newest-first; element 0 is this Sabbath's sermon.
-            $top = $newOnly[0] ?? null;
-            if ($top) {
+            $sermonLike = array_values(array_filter($newOnly, fn ($c) => ! in_array($c['id'], $shortClips, true)));
+            $top = $sermonLike[0] ?? null;
+            if ($top && $dryRun) {
+                $this->line("  → Would record Whisper-fallback target: {$top['title']} ({$top['id']})");
+            } elseif ($top) {
                 \App\Models\AppSetting::set('pending_whisper_video', json_encode([
                     'id'          => $top['id'],
                     'title'       => $top['title'],
@@ -371,6 +406,22 @@ class ScanChannelCommand extends Command
         if (count($parts) === 3) return (int) ($parts[0] * 3600 + $parts[1] * 60 + $parts[2]);
         if (count($parts) === 2) return (int) ($parts[0] * 60 + $parts[1]);
         return (int) $parts[0];
+    }
+
+    /** One video's real date (YYYYMMDD) from YouTube, or null if it has none or has not streamed yet. */
+    private function realDate(string $id): ?string
+    {
+        $cmd = sprintf('%s --skip-download --no-warnings --print %s %s 2>/dev/null',
+            escapeshellarg(getenv('HOME') . '/bin/ytdlp-auth'),
+            escapeshellarg('%(release_date)s|%(upload_date)s|%(live_status)s'),
+            escapeshellarg('https://www.youtube.com/watch?v=' . $id));
+        $out = trim((string) @shell_exec($cmd));
+        [$release, $upload, $status] = array_pad(explode('|', strtok($out, "\n") ?: ''), 3, '');
+        if (in_array($status, ['is_upcoming', 'is_live'], true)) return null;
+        foreach ([$release, $upload] as $d) {
+            if (preg_match('/^\d{8}$/', $d)) return $d;
+        }
+        return null;
     }
 
     /** Fetch recent streams from the channel via authenticated yt-dlp wrapper. */
