@@ -42,6 +42,19 @@ use Symfony\Component\Process\Process;
  */
 class AdminPeaceController extends Controller
 {
+    /** Who gets the sermon review text (Admin, Finding Peace). */
+    public function reviewer(\Illuminate\Http\Request $request): RedirectResponse
+    {
+        $data = $request->validate(['phone' => 'nullable|string|max:30']);
+        $raw = trim((string) ($data['phone'] ?? ''));
+        $phone = $raw === '' ? '' : \App\Models\Intercessor::normalizePhone($raw);
+        if ($phone !== '' && strlen(preg_replace('/\D/', '', $phone)) < 11) {
+            return back()->withErrors(['phone' => 'That number looks short. Use all 10 digits.']);
+        }
+        \App\Models\AppSetting::set('peace_reviewer_phone', $phone);
+        return back()->with('status', $phone === '' ? 'Review texts are off.' : 'Review texts go to ' . $phone . '.');
+    }
+
     public function index(): View
     {
         $sermons = PeaceSermon::orderByDesc('sermon_date')

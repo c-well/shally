@@ -168,8 +168,8 @@ class ProcessSermonCommand extends Command
                     'boundary_confidence'   => $bounds['confidence'],
                     'boundary_reason'       => $bounds['reason'],
                     'boundary_source'       => 'auto',
-                    'processing_status'     => 'published',
-                    'published_at'          => now(),
+                    'processing_status'     => 'pending_review',
+                    'published_at'          => null,
                 ]
             );
 

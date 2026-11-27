@@ -27,6 +27,11 @@ class PeaceSermon extends Model
         'audio_duration_seconds'  => 'integer',
         'processing_attempts'     => 'integer',
         'published_at'            => 'datetime',
+        'discarded_at'            => 'datetime',
+        'review_texted_at'        => 'datetime',
+        'review_reminded_at'      => 'datetime',
+        'review_escalated_at'     => 'datetime',
+        'original_copy'           => 'array',
     ];
 
     public function qaPairs(): HasMany       { return $this->hasMany(PeaceQaPair::class, 'sermon_id'); }

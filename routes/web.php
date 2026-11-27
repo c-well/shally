@@ -73,6 +73,10 @@ Route::post('/peace/auth/logout',          [\App\Http\Controllers\PeaceAuthContr
 
 // Public, signed-token review actions (no login — token is the secret).
 // Routes match Saturday-3pm cron emails.
+// Sermon review in three steps: the page the review text links to, its buttons, and the reply-YES door.
+Route::get ('/peace/review/{token}', [\App\Http\Controllers\SermonReviewController::class, 'page'])->where('token', '[a-f0-9]{64}')->name('peace.review.page');
+Route::post('/peace/review/{token}', [\App\Http\Controllers\SermonReviewController::class, 'act'])->middleware('throttle:20,1')->where('token', '[a-f0-9]{64}')->name('peace.review.act');
+Route::post('/peace/review/sms',     [\App\Http\Controllers\SermonReviewController::class, 'sms'])->middleware('throttle:30,1')->name('peace.review.sms');
 Route::get('/peace/review/{token}/approve',        [\App\Http\Controllers\PeaceReviewController::class, 'approve'])->where('token','[a-f0-9]{64}')->name('peace.review.approve');
 Route::get('/peace/review/{token}/discard',        [\App\Http\Controllers\PeaceReviewController::class, 'discard'])->where('token','[a-f0-9]{64}')->name('peace.review.discard');
 Route::get('/peace/review/{token}/restore',        [\App\Http\Controllers\PeaceReviewController::class, 'restore'])->where('token','[a-f0-9]{64}')->name('peace.review.restore');
@@ -427,6 +431,7 @@ Route::middleware('auth')->group(function () {
 
         // Peace ministry admin (edit any sermon field, Q&As, scriptures)
         Route::get   ('/admin/peace',                            [\App\Http\Controllers\AdminPeaceController::class, 'index'])->name('admin.peace.index');
+        Route::post  ('/admin/peace/reviewer',                   [\App\Http\Controllers\AdminPeaceController::class, 'reviewer'])->name('admin.peace.reviewer');
         // Peace Notes News: issues, edit, approve/hold, readers' answers
         Route::get   ('/admin/peace/news',                       [\App\Http\Controllers\AdminPeaceNewsController::class, 'index'])->name('admin.peace.news.index');
         // Prayer team: who gets prayer-request texts and can sign in at /intercessors

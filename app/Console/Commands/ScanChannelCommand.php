@@ -270,8 +270,10 @@ class ScanChannelCommand extends Command
                 }
             }
         } else {
+            /* THREE_STEP_REVIEW (2026-11-27): nothing goes public before the reviewer approves.
+               peace:review-text sends the one review text; approval publishes. */
             $sermon->processing_status = 'pending_review';
-            if (!$sermon->published_at) $sermon->published_at = now();
+            $sermon->published_at = null;
         }
         $sermon->save();
 
@@ -282,25 +284,9 @@ class ScanChannelCommand extends Command
             // heartbeat email below; nothing public-facing should fire.
             $this->info("Sermon held at /admin/peace/{$sermon->slug}/edit — review required.");
         } else {
-            try {
-                $mailer->newReview($sermon);
-                $this->info("✓ Email #1 sent to andre.marshall@gmail.com (CC contact@c-wellpics.com).");
-            } catch (\Throwable $e) {
-                $this->error('Email send failed: ' . $e->getMessage());
-            }
+            $this->info('Waiting for review. The review text goes out within the hour (peace:review-text).');
 
-            // SEO: ping Google + Bing so the new sermon URL gets indexed in minutes, not days.
-            try {
-                $pinger = app(\App\Services\Peace\SearchIndexPinger::class);
-                $url    = route('find-peace.show', $sermon->slug);
-                $results = $pinger->pingAll($url);
-                $this->line('  IndexNow ping: ' . ($results['indexnow']['ok'] ? 'ok' : 'skipped (' . ($results['indexnow']['reason'] ?? $results['indexnow']['status'] ?? '?') . ')'));
-                $this->line('  Google  ping: ' . ($results['google']['ok']   ? 'ok' : 'skipped (' . ($results['google']['reason']   ?? $results['google']['status']   ?? '?') . ')'));
-            } catch (\Throwable $e) {
-                $this->warn('Search-index ping failed (non-fatal): ' . $e->getMessage());
-            }
-
-            $this->info("Done. Sermon live at /find-peace/{$sermon->slug} pending review until " . $sermon->review_deadline->toDayDateTimeString() . '.');
+            $this->info("Done. /find-peace/{$sermon->slug} goes live when the reviewer approves.");
         }
 
         // KARLON_HEARTBEAT — one-line "Sabbath scan worked" email so absence of email

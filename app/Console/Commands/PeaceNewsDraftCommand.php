@@ -31,7 +31,7 @@ class PeaceNewsDraftCommand extends Command
 
     public function handle(TranscriptFetcher $fetcher, PeaceNewsGenerator $generator): int
     {
-        $q = PeaceSermon::query()->whereNotNull('published_at')->whereNull('discarded_at')
+        $q = PeaceSermon::query()->whereIn('processing_status', ['pending_review', 'needs_review', 'short_message_review', 'published'])->whereNull('discarded_at')
             ->where('is_no_sermon', false)
             ->whereNotIn('id', PeaceNewsIssue::query()->select('sermon_id'));
         if ($slug = $this->option('sermon')) {

@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['v_sid']);
         // Undercover game actions are authenticated by room/host/player tokens, not the
         // session cookie, and pages may be LiteSpeed-cached (stale CSRF) — exempt them.
-        $middleware->validateCsrfTokens(except: ['youth/room', 'youth/room/*']);
+        $middleware->validateCsrfTokens(except: ['youth/room', 'youth/room/*', 'peace/review/sms']);
         $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

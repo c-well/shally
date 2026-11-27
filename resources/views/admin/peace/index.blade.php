@@ -72,6 +72,15 @@
 <main>
   <h1>Peace.</h1>
   <p class="lede">Sermons in the Finding Peace ministry. Click any title to edit fields, Q&As, scriptures, or flag as offsite / no-sermon.</p>
+  {{-- Step 2 of the sermon review: one text with the review link. Reply YES approves. --}}
+  <form method="post" action="{{ route('admin.peace.reviewer') }}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:-12px 0 28px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:#fff;max-width:600px;">
+    @csrf
+    <label style="flex:1 1 220px;font-size:15px;font-weight:500;">Sermon review texts go to
+      <input type="tel" name="phone" inputmode="tel" value="{{ \App\Models\AppSetting::get('peace_reviewer_phone', '') }}" placeholder="Mobile number" style="display:block;width:100%;margin-top:6px;padding:10px 12px;font:400 16px inherit;border:1px solid var(--line);border-radius:8px;">
+    </label>
+    <button type="submit" style="min-height:44px;padding:0 18px;border:0;border-radius:6px;background:var(--teal);color:#fff;font:500 15px inherit;cursor:pointer;">Save</button>
+    @error('phone')<p style="flex-basis:100%;margin:0;color:#8a2a1f;font-size:14px;">{{ $message }}</p>@enderror
+  </form>
   <div class="pm-tools">
     <a class="pmt" href="{{ route('admin.peace.polls.index') }}">Manage polls</a>
     <a class="pmt" href="{{ route('admin.peace.schedule') }}">Schedule</a>

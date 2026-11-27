@@ -122,8 +122,15 @@ Schedule::call(function () {
     \DB::table("page_views")->where("viewed_at", "<", now()->subDays(90))->delete();
 })->dailyAt("04:00")->name("page-views-prune");
 
-// Hourly state-machine tick — flips pending_review → draft after 72h,
-// and sends the 48h confirm-delete reminder.
+// SERMON REVIEW in three steps (2026-11-27): the one review text goes out once the
+// newsletter draft is ready; the tick sends the Sunday reminder, emails KC only when
+// something is wrong, and clears the 30-day Trash. Nothing publishes on a timer.
+Schedule::command('peace:review-text')
+    ->hourlyAt(40)
+    ->onOneServer()
+    ->withoutOverlapping(30)
+    ->name('peace-review-text');
+
 Schedule::command('peace:review-tick')
     ->hourly()
     ->onOneServer()
@@ -157,7 +164,7 @@ Schedule::command('peace:scan-channel')
     ->name('peace-scan-channel-retry-sun-7am');
 // PEACE NOTES NEWS — draft from the newest sermon (hourly no-op until one has
 // no issue), review email to Andre cc KC; first approval sends Sunday 8 AM ET.
-Schedule::command('peace:news-draft')
+Schedule::command('peace:news-draft --no-email')
     ->hourlyAt(25)
     ->onOneServer()
     ->withoutOverlapping(30)

@@ -39,6 +39,11 @@ return [
         'channel_id' => env('YOUTUBE_CHANNEL_ID'),
     ],
 
+    // Eagle forwards church text replies here (reply YES to approve a sermon).
+    'peace' => [
+        'sms_key' => env('PEACE_SMS_KEY'),
+    ],
+
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
     ],
