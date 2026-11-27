@@ -77,6 +77,10 @@ class SpamFilter
         'seo services', 'seo package', 'digital marketing', 'marketing proposal',
         'more clients', 'more leads', 'grow your business',
         'web design services', 'redesign your website',
+        // free-audit cold pitch (added 2026-11-27, "Graig Bess": free audit of how
+        // the site shows up on Google and in AI answers, reply YES / reply unsubscribe)
+        'free audit', 'shows up on google', 'in ai answers', 'ai search results',
+        'reply "unsubscribe"', 'reply unsubscribe', "won't contact you again",
         // pharma
         'viagra', 'cialis', 'pharmacy online',
         // casino

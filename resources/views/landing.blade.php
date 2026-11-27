@@ -826,8 +826,14 @@
   .slider-section { background: transparent; padding: 0 clamp(20px, 5vw, 48px) clamp(56px, 7vw, 88px); }
   .slider { max-width: 1120px; margin: 0 auto; border-radius: 16px; background: transparent; }
   .slide { background: transparent; }
-  /* Photos fill the frame edge to edge, no band around them. Faces sit in the upper third, so crop from there. */
-  .slide img { object-fit: cover; object-position: center 30%; }
+  /* The frame is 3:2, the shape most of the photos are, so they fill it whole.
+     A portrait or near-square photo shows complete over a blurred copy of itself
+     (class .fit, set by the script at the end of the page), never cropped, never on a flat band. */
+  .slider { height: auto; aspect-ratio: 3 / 2; }
+  .slide { position: relative; overflow: hidden; }
+  .slide img { position: relative; z-index: 1; object-fit: cover; object-position: center 25%; }
+  .slide.fit img { object-fit: contain; object-position: center; }
+  .slide.fit::before { content: ''; position: absolute; inset: -40px; background: var(--slide-bg) center / cover no-repeat; filter: blur(30px) saturate(1.1) brightness(0.8); }
   .slider-intro-eyebrow { display: none; }
   .slider-intro-title { font-family: 'Poppins', system-ui, sans-serif; font-weight: 600; font-size: clamp(28px, 3.2vw, 40px); letter-spacing: -0.025em; }
   .slide-caption { font-family: 'Poppins', system-ui, sans-serif; font-style: normal; font-weight: 600; font-size: clamp(22px, 3vw, 34px); letter-spacing: -0.02em; }
@@ -835,7 +841,7 @@
   .slider-arrow { background: rgba(255,255,255,0.82); color: var(--ink); }
   .slider-arrow:hover { background: #fff; }
   .slider-arrow svg { width: 18px; height: 18px; }
-  @media (max-width: 600px) { .slider { height: auto; aspect-ratio: 4 / 3; } }
+  @media (max-width: 600px) { .slider { height: auto; aspect-ratio: 3 / 2; } }
 
   /* ── PLAN 5: This week at Shalom. Cards you swipe sideways; they move only
      when the visitor moves them. Arrows are CSS ::scroll-button where the
@@ -1475,5 +1481,17 @@
 </script>
 @endif
 @include('partials._event-tracker')
+<script>
+/* Slider: a photo far from the 3:2 frame shows whole over a blurred copy of itself. */
+(() => {
+  const mark = (img) => {
+    const r = img.naturalWidth / img.naturalHeight;
+    if (!r) return;
+    const slide = img.closest('.slide');
+    if (r < 1.3 || r > 1.8) { slide.classList.add('fit'); slide.style.setProperty('--slide-bg', 'url("' + img.currentSrc.replace(/"/g, '%22') + '")'); }
+  };
+  document.querySelectorAll('.slide img').forEach(img => img.complete ? mark(img) : img.addEventListener('load', () => mark(img), { once: true }));
+})();
+</script>
 </body>
 </html>
